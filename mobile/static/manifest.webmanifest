@@ -1,0 +1,13 @@
+{
+  "name": "Nash Energy",
+  "short_name": "Nash Energy",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e6eaee",
+  "theme_color": "#1d3b5c",
+  "icons": [
+    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

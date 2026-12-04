@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3b5c">
+<title>Nash Energy</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/app.css?v=2">
+</head>
+<body>
+<header class="top">
+  <button class="iconbtn" id="back" aria-label="Back" hidden>
+    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="brand"><span class="logo">NE</span><span id="title">NASH ENERGY</span></div>
+  <button class="iconbtn" id="reload" aria-label="Refresh now" hidden>
+    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</header>
+
+<main>
+  <!-- Home: one icon per line -->
+  <section id="p-home" class="page">
+    <h1 class="h1">Select a line</h1>
+    <div class="tiles">
+      <a class="tile" href="#/cell">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="22" y="6" width="20" height="6" rx="2" fill="#9fb3c8"/>
+          <rect x="16" y="11" width="32" height="47" rx="7" fill="#1d3b5c"/>
+          <rect x="21" y="18" width="22" height="33" rx="3" fill="#2f5a86"/>
+          <path d="M34 22l-8 13h6l-2 11 9-15h-6z" fill="#f2c94c"/>
+        </svg>
+        <b>Cell</b><small>Coming soon</small>
+      </a>
+      <a class="tile main" href="#/pack1">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="14" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/><rect x="42" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/>
+          <rect x="6" y="15" width="52" height="40" rx="7" fill="#1d3b5c"/>
+          <g fill="#2f5a86"><rect x="12" y="22" width="9" height="26" rx="3"/><rect x="24" y="22" width="9" height="26" rx="3"/><rect x="36" y="22" width="9" height="26" rx="3"/></g>
+          <circle cx="51" cy="44" r="9" fill="#1f9d63"/><text x="51" y="48.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">1</text>
+        </svg>
+        <b>Pack 1</b><small>Production</small>
+      </a>
+      <a class="tile" href="#/pack2">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="14" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/><rect x="42" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/>
+          <rect x="6" y="15" width="52" height="40" rx="7" fill="#1d3b5c"/>
+          <g fill="#2f5a86"><rect x="12" y="22" width="9" height="26" rx="3"/><rect x="24" y="22" width="9" height="26" rx="3"/><rect x="36" y="22" width="9" height="26" rx="3"/></g>
+          <circle cx="51" cy="44" r="9" fill="#5d6b78"/><text x="51" y="48.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">2</text>
+        </svg>
+        <b>Pack 2</b><small>Coming soon</small>
+      </a>
+    </div>
+  </section>
+
+  <!-- Pack 1: Production / Quality -->
+  <section id="p-pack1" class="page" hidden>
+    <h1 class="h1">Pack 1</h1>
+    <div class="tiles">
+      <a class="tile main" href="#/pack1/production">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="6" y="8" width="52" height="48" rx="8" fill="#1d3b5c"/>
+          <g fill="#2f5a86"><rect x="14" y="34" width="8" height="14" rx="2"/><rect x="28" y="26" width="8" height="22" rx="2"/></g>
+          <rect x="42" y="18" width="8" height="30" rx="2" fill="#1f9d63"/>
+        </svg>
+        <b>Production</b><small>Output against plan</small>
+      </a>
+      <a class="tile" href="#/pack1/quality">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 6l22 8v16c0 14-9.5 23-22 28C19.5 53 10 44 10 30V14z" fill="#1d3b5c"/>
+          <path d="M22 32l7 7 14-15" fill="none" stroke="#9fb3c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <b>Quality</b><small>Coming soon</small>
+      </a>
+    </div>
+  </section>
+
+  <!-- Coming soon -->
+  <section id="p-soon" class="page" hidden>
+    <div class="soon">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#9fb3c8" stroke-width="5"/><path d="M32 18v15l10 6" fill="none" stroke="#1d3b5c" stroke-width="5" stroke-linecap="round"/></svg>
+      <h1 id="soon-name"></h1>
+      <p class="big">Coming soon</p>
+      <p class="muted">This page is not ready yet.</p>
+    </div>
+  </section>
+
+  <!-- Pack 1 > Production -->
+  <section id="p-prod" class="page" hidden>
+    <div id="fresh" class="fresh"></div>
+
+    <div class="card filter">
+      <div class="chips" role="group" aria-label="Quick periods">
+        <button data-q="today">Today</button>
+        <button data-q="yesterday">Yesterday</button>
+        <button data-q="7d">Last 7 days</button>
+      </div>
+      <label id="custwrap">Customer<select id="cust"><option value="all">All customers</option></select></label>
+      <button class="more" id="more" aria-expanded="false">Choose dates, times and shifts <span>▾</span></button>
+      <div id="morebox" hidden>
+        <div class="chips" role="group" aria-label="Shifts">
+          <span class="chiplab">Shift on the From date</span>
+          <button data-q="A">A 6–14</button>
+          <button data-q="B">B 14–22</button>
+          <button data-q="C">C 22–6</button>
+        </div>
+        <div class="grid2">
+          <label>From<span class="pair"><input type="date" id="sd"><select id="sh"></select></span></label>
+          <label>To<span class="pair"><input type="date" id="ed"><select id="eh"></select></span></label>
+        </div>
+      </div>
+      <div id="fwarn" class="warn" hidden></div>
+    </div>
+
+    <div class="card head">
+      <div class="when" id="when"></div>
+      <div class="hrow">
+        <div><small>Customer</small><b id="hcust">All customers</b></div>
+        <div class="r"><small>Model No.</small><b id="hmodel">-</b></div>
+      </div>
+    </div>
+
+    <div id="stages"></div>
+    <div id="notes"></div>
+  </section>
+</main>
+
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>
