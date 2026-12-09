@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=3">
+<link rel="stylesheet" href="/static/app.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -103,6 +103,7 @@
       <div class="muted small" id="dperiod"></div>
       <div class="seg" id="gmode"><button data-m="h" class="on">Hour by hour</button><button data-m="f">Whole day</button></div>
       <div class="dlegend" id="dlegend"></div>
+      <div id="dmsg" class="empty" hidden></div>
       <div id="dayg">
         <div class="gwrap"><div class="glab" id="glab"></div><div class="gscroll" id="gscroll"><div id="ginner"></div></div></div>
         <div class="ginfo" id="ginfo"></div>
@@ -124,13 +125,13 @@
         <button data-q="7d">Last 7 days</button>
       </div>
       <label id="custwrap">Customer<select id="cust"><option value="all">All customers</option></select></label>
-      <button class="more" id="more" aria-expanded="false">Choose dates, times and shifts <span>▾</span></button>
+      <button class="more" id="more" aria-expanded="false">Choose dates, times and shifts <span>â–¾</span></button>
       <div id="morebox" hidden>
         <div class="chips" role="group" aria-label="Shifts">
           <span class="chiplab">Shift on the From date</span>
-          <button data-q="A">A 6–14</button>
-          <button data-q="B">B 14–22</button>
-          <button data-q="C">C 22–6</button>
+          <button data-q="A">A 6â€“14</button>
+          <button data-q="B">B 14â€“22</button>
+          <button data-q="C">C 22â€“6</button>
         </div>
         <div class="grid2">
           <label>From<span class="pair"><input type="date" id="sd"><select id="sh"></select></span></label>
@@ -153,7 +154,7 @@
   </section>
 </main>
 
-<script src="/static/app.js?v=3"></script>
-<script src="/static/day.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
+<script src="/static/day.js?v=4"></script>
 </body>
 </html>

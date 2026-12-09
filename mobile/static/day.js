@@ -15,20 +15,30 @@ const fmtDay = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', {weekday:
 const hm = m => m >= 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)}` : `${m}`;
 
 /* ---------- loading ---------- */
+/* A message in place of the graph and the table. The graph's own boxes are only hidden, never removed. */
+function dayMsg(text) {
+  $('#dmsg').hidden = !text; $('#dmsg').textContent = text || '';
+  $('#dayg').hidden = !!text;
+  if (text) { $('#dayl').innerHTML = ''; $('#lflag').innerHTML = '' }
+}
+
 async function loadDay(force) {
   const ds = selDate();
   if (!ds) return;
+  let res, d;
   try {
-    const res = await fetch('/api/day?' + new URLSearchParams({date: ds}), {cache: 'no-store'});
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.detail || 'HTTP ' + res.status);
-    if (!d.ready) { $('#dayg').innerHTML = '<div class="empty">Nothing to show yet.</div>'; return }
-    $('#dpick').min = d.first_day; $('#dpick').max = d.last_day;
-    const sig = JSON.stringify([d.ok, d.plan_day, d.now_i, d.loss, ds]);
-    DAY.data = d;
-    if (force || sig != DAY.sig) { DAY.sig = sig; drawDay() }
-  } catch (err) {
-    $('#dayg').innerHTML = `<div class="empty">Could not load the day (${esc(err.message)}).</div>`;
+    res = await fetch('/api/day?' + new URLSearchParams({date: ds}), {cache: 'no-store'});
+  } catch (err) { dayMsg('Cannot reach the app. Check your internet connection.'); return }
+  try { d = await res.json() } catch (err) { d = {} }
+  if (res.status == 404) { dayMsg('The server on Render is still the old version. Upload the new main.py to GitHub (into the mobile folder).'); return }
+  if (!res.ok) { dayMsg(`Could not load the day (${d.detail || 'HTTP ' + res.status}).`); return }
+  if (!d.ready) { dayMsg('Nothing to show yet.'); return }
+  $('#dpick').min = d.first_day; $('#dpick').max = d.last_day;
+  const sig = JSON.stringify([d.ok, d.plan_day, d.now_i, d.loss, ds]);
+  DAY.data = d;
+  if (force || sig != DAY.sig || !$('#dmsg').hidden) {
+    DAY.sig = sig;
+    try { dayMsg(''); drawDay() } catch (err) { dayMsg(`Could not draw the day (${err.message}).`) }
   }
 }
 
@@ -39,9 +49,7 @@ function drawDay() {
   $('#dperiod').textContent = `${fmtDay(d.date)}, 06:00 to next day 06:00` + (n >= 0 && n < 24 ? ' · running now' : '') + ' · all customers';
   document.querySelectorAll('#daychips [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d == DAY.sel));
   document.querySelectorAll('#gmode [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m == DAY.mode));
-  if (n < 0) {
-    $('#dayg').innerHTML = '<div class="empty">This day has not started yet.</div>'; $('#dayl').innerHTML = ''; return;
-  }
+  if (n < 0) { dayMsg('This day has not started yet.'); return }
   const cum = {}, inh = {};
   for (const s of st) {
     let a = 0;
