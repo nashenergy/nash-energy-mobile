@@ -118,6 +118,71 @@ def summary(start: str, end: str, customer: str = "all"):
             "models": models, **meta(snap)}
 
 
+COLORS = {"module": "#2a6fdb", "pack": "#e08a1e", "testing": "#1f9d63", "pdi": "#8e44ad"}   # as in the daily mails
+
+
+@app.get("/api/day")
+def day(date: str):
+    """One production day (date 06:00 to the next day 06:00), all customers, like the two 6:10 AM daily mails:
+    OK in each hour per stage, the plan per hour (the day's plan / 24), and per hour the minutes lost
+    (60 - OK x 60 / Jobs per hour, only on days with plan rows) with the loss codes whose From time is in that hour."""
+    snap = DATA["snap"]
+    if not snap:
+        return {"ready": False}
+    try:
+        d = datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(400, "Bad date.")
+    start = d.replace(hour=6)
+    keys = [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H") for i in range(24)]
+    idx = {k: i for i, k in enumerate(keys)}
+    pks = [s["key"] for s in snap["stages"]]
+    ok = {pk: [0] * 24 for pk in pks}
+    for h, c, pk, st, n in snap["hours"]:
+        i = idx.get(h)
+        if i is None or st != "OK" or pk not in ok:
+            continue
+        if c is None and pk != "pdi" and not snap.get("count_unassigned"):
+            continue        # the same rule as the dashboard's graph: a barcode of no customer counts only if set so
+        ok[pk][i] += n
+    ds = d.date().isoformat()
+    plan = {pk: round(sum((p.get("by_stage") or {"module": p["plan"]}).get(pk, 0) or 0
+                          for p in snap["plans"] if p["date"] == ds), 3) for pk in pks}
+    made = datetime.fromisoformat(snap["made"])
+    now_i = int((made - start).total_seconds() // 3600)         # the hour running now; <0 = not begun, >=24 = finished
+    out = {"ready": True, "date": ds, "hours": [k[-2:] for k in keys], "now_i": now_i,
+           "stages": [{**s, "color": COLORS.get(s["key"], "#5d6b78")} for s in snap["stages"]],
+           "ok": ok, "plan_day": plan, **meta(snap)}
+    t = snap.get("tracker")
+    if t:
+        jph, k2s = t["jph"], {v: k for k, v in t["stage_key"].items()}
+        planned = ds in t["plan_days"]
+        rows = {}
+        for pk in pks:
+            st = k2s.get(pk)
+            j = jph.get(st) or 0
+            cells = []
+            for i in range(24):
+                h0 = start + timedelta(hours=i)
+                codes = []
+                for r in t["loss"]:
+                    if r.get("stage") != st or not r.get("date") or not r.get("from"):
+                        continue
+                    try:
+                        t0 = datetime.strptime(r["date"] + " " + r["from"], "%Y-%m-%d %H:%M")
+                    except ValueError:
+                        continue
+                    c = r.get("code") or "(no code)"
+                    if h0 <= t0 < h0 + timedelta(hours=1) and c not in codes:
+                        codes.append(c)
+                mins = round(max(0.0, 60 - ok[pk][i] * 60 / j)) if (planned and j > 0) else 0
+                cells.append({"min": mins if i < now_i else None, "codes": codes})
+            rows[pk] = {"short": st, "jph": j, "cells": cells}
+        out["loss"] = {"planned": planned, "rows": rows, "incomplete": made < start + timedelta(hours=30),
+                       "codes": {c["code"]: c for c in t["codes"]}}
+    return out
+
+
 def date_of(x):
     return datetime.strptime(x, "%Y-%m-%d").date()
 
