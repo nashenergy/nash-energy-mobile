@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=2">
+<link rel="stylesheet" href="/static/app.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -92,6 +92,31 @@
   <section id="p-prod" class="page" hidden>
     <div id="fresh" class="fresh"></div>
 
+    <!-- One production day, like the 6:10 AM daily mails (day.js) -->
+    <div class="card dayc">
+      <div class="ctitle">Output so far, hour by hour</div>
+      <div class="chips" id="daychips" role="group" aria-label="Production day">
+        <button data-d="today" class="on">Today</button>
+        <button data-d="yesterday">Yesterday</button>
+        <label class="dpick">Pick a day<input type="date" id="dpick"></label>
+      </div>
+      <div class="muted small" id="dperiod"></div>
+      <div class="seg" id="gmode"><button data-m="h" class="on">Hour by hour</button><button data-m="f">Whole day</button></div>
+      <div class="dlegend" id="dlegend"></div>
+      <div id="dayg">
+        <div class="gwrap"><div class="glab" id="glab"></div><div class="gscroll" id="gscroll"><div id="ginner"></div></div></div>
+        <div class="ginfo" id="ginfo"></div>
+      </div>
+    </div>
+
+    <div class="card dayc">
+      <div class="ctitle row">Hour by hour: OK and minutes lost <span id="lflag"></span></div>
+      <div class="seg" id="lmode"><button data-l="1" class="on">Hourly</button><button data-l="4">Every 4 hours</button></div>
+      <div id="dayl"></div>
+    </div>
+
+    <div class="sect">Totals for a period</div>
+
     <div class="card filter">
       <div class="chips" role="group" aria-label="Quick periods">
         <button data-q="today">Today</button>
@@ -128,6 +153,7 @@
   </section>
 </main>
 
-<script src="/static/app.js?v=2"></script>
+<script src="/static/app.js?v=3"></script>
+<script src="/static/day.js?v=3"></script>
 </body>
 </html>

@@ -151,6 +151,7 @@ async function load(force) {
   w.hidden = true;
   const [s, e] = r;
   busy = true; $('#reload').classList.add('spin');
+  if (window.loadDay) loadDay(force);                                /* the day graph and hourly table (day.js) */
   try {
     const q = new URLSearchParams({start: hkey(s), end: hkey(e), customer: $('#cust').value});
     const res = await fetch('/api/summary?' + q, {cache: 'no-store'});
