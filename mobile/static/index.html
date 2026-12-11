@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=4">
+<link rel="stylesheet" href="/static/app.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -73,7 +73,7 @@
           <path d="M32 6l22 8v16c0 14-9.5 23-22 28C19.5 53 10 44 10 30V14z" fill="#1d3b5c"/>
           <path d="M22 32l7 7 14-15" fill="none" stroke="#9fb3c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <b>Quality</b><small>Coming soon</small>
+        <b>Quality</b><small>In-process analysis</small>
       </a>
     </div>
   </section>
@@ -86,6 +86,31 @@
       <p class="big">Coming soon</p>
       <p class="muted">This page is not ready yet.</p>
     </div>
+  </section>
+
+  <!-- Pack 1 > Quality: In-process QC Analysis, like the PC (qc.js) -->
+  <section id="p-qc" class="page" hidden>
+    <div id="qfresh" class="fresh"></div>
+    <div class="card filter">
+      <div class="ctitle">In-process QC · Analysis</div>
+      <div class="chips" id="qchips" role="group" aria-label="Quick periods">
+        <button data-p="today" class="on">Today</button>
+        <button data-p="yesterday">Yesterday</button>
+        <button data-p="7d">Last 7 days</button>
+      </div>
+      <button class="more" id="qmore" aria-expanded="false">Choose dates and times <span>▾</span></button>
+      <div id="qmorebox" hidden>
+        <div class="grid2">
+          <label>From<span class="pair"><input type="date" id="qsd"><select id="qsh"></select></span></label>
+          <label>To<span class="pair"><input type="date" id="qed"><select id="qeh"></select></span></label>
+        </div>
+      </div>
+      <form id="qform" class="qsearch"><input id="qq" type="search" placeholder="Search Cell No." autocomplete="off"><button>Search</button></form>
+      <div id="qwarn" class="warn" hidden></div>
+      <div class="seg" id="qkind"><button data-k="cells" class="on">Cell analysis</button><button data-k="modules">Module analysis</button></div>
+      <div class="muted small" id="qwhen"></div>
+    </div>
+    <div class="card" id="qbody"></div>
   </section>
 
   <!-- Pack 1 > Production -->
@@ -110,10 +135,11 @@
       </div>
     </div>
 
+    <!-- The Daily Loss Report, like the 6:10 AM mail (lossreport.js) -->
     <div class="card dayc">
-      <div class="ctitle row">Hour by hour: OK and minutes lost <span id="lflag"></span></div>
-      <div class="seg" id="lmode"><button data-l="1" class="on">Hourly</button><button data-l="4">Every 4 hours</button></div>
-      <div id="dayl"></div>
+      <div class="ctitle">Daily Loss Report</div>
+      <div class="muted small" id="lrspan"></div>
+      <div id="lrep"></div>
     </div>
 
     <div class="sect">Totals for a period</div>
@@ -154,7 +180,9 @@
   </section>
 </main>
 
-<script src="/static/app.js?v=4"></script>
-<script src="/static/day.js?v=4"></script>
+<script src="/static/app.js?v=8"></script>
+<script src="/static/day.js?v=8"></script>
+<script src="/static/lossreport.js?v=8"></script>
+<script src="/static/qc.js?v=8"></script>
 </body>
 </html>
