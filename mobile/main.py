@@ -134,52 +134,124 @@ def day(date: str):
     except ValueError:
         raise HTTPException(400, "Bad date.")
     start = d.replace(hour=6)
-    keys = [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H") for i in range(24)]
-    idx = {k: i for i, k in enumerate(keys)}
-    pks = [s["key"] for s in snap["stages"]]
-    ok = {pk: [0] * 24 for pk in pks}
+    ok = ok_hours(snap, start)
+    ds = d.date().isoformat()
+    plan = {pk: round(sum((p.get("by_stage") or {"module": p["plan"]}).get(pk, 0) or 0
+                          for p in snap["plans"] if p["date"] == ds), 3) for pk in ok}
+    made = datetime.fromisoformat(snap["made"])
+    now_i = int((made - start).total_seconds() // 3600)         # the hour running now; <0 = not begun, >=24 = finished
+    return {"ready": True, "date": ds, "hours": [(start + timedelta(hours=i)).strftime("%H") for i in range(24)],
+            "now_i": now_i, "stages": stage_list(snap), "ok": ok, "plan_day": plan, **meta(snap)}
+
+
+def ok_hours(snap, start):
+    """OK per stage in each of the 24 hours from start, all customers (the dashboard graph's rule: a barcode of no
+    customer counts only when the dashboard is set to count those; PDI scans always count)."""
+    keys = {(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H"): i for i in range(24)}
+    ok = {s["key"]: [0] * 24 for s in snap["stages"]}
     for h, c, pk, st, n in snap["hours"]:
-        i = idx.get(h)
+        i = keys.get(h)
         if i is None or st != "OK" or pk not in ok:
             continue
         if c is None and pk != "pdi" and not snap.get("count_unassigned"):
-            continue        # the same rule as the dashboard's graph: a barcode of no customer counts only if set so
+            continue
         ok[pk][i] += n
-    ds = d.date().isoformat()
-    plan = {pk: round(sum((p.get("by_stage") or {"module": p["plan"]}).get(pk, 0) or 0
-                          for p in snap["plans"] if p["date"] == ds), 3) for pk in pks}
-    made = datetime.fromisoformat(snap["made"])
-    now_i = int((made - start).total_seconds() // 3600)         # the hour running now; <0 = not begun, >=24 = finished
-    out = {"ready": True, "date": ds, "hours": [k[-2:] for k in keys], "now_i": now_i,
-           "stages": [{**s, "color": COLORS.get(s["key"], "#5d6b78")} for s in snap["stages"]],
-           "ok": ok, "plan_day": plan, **meta(snap)}
+    return ok
+
+
+def stage_list(snap):
+    k2s = {v: k for k, v in (snap.get("tracker") or {}).get("stage_key", {}).items()}
+    return [{**s, "color": COLORS.get(s["key"], "#5d6b78"), "short": k2s.get(s["key"], s["name"])} for s in snap["stages"]]
+
+
+BLOCK_H = 4             # the mail's blocks: 6-10 AM, 10 AM-2 PM, 2-6 PM, 6-10 PM, 10 PM-2 AM, 2-6 AM
+
+
+@app.get("/api/lossreport")
+def lossreport():
+    """The Daily Loss Report, like the 6:10 AM mail: the two production days before the last 6 AM (by the master PC's
+    clock), oldest first. Each day: OK per hour per stage (for the chart), Jobs / hour, whether the day has plan rows,
+    and per stage and 4-hour block the minutes lost (4 x 60 - OK x 60 / Jobs per hour, never below 0, only on days with
+    plan rows) with the loss codes whose From time is in the block."""
+    snap = DATA["snap"]
+    if not snap:
+        return {"ready": False}
     t = snap.get("tracker")
-    if t:
-        jph, k2s = t["jph"], {v: k for k, v in t["stage_key"].items()}
-        planned = ds in t["plan_days"]
+    if not t:
+        return {"ready": True, "old_pc": True, **meta(snap)}
+    made = datetime.fromisoformat(snap["made"])
+    last6 = made.replace(hour=6, minute=0, second=0, microsecond=0)
+    if made < last6:
+        last6 -= timedelta(days=1)
+    stages, k2s = stage_list(snap), {v: k for k, v in t["stage_key"].items()}
+    loss = []
+    for r in t["loss"]:
+        try:
+            loss.append((r.get("stage"), datetime.strptime(r["date"] + " " + r["from"], "%Y-%m-%d %H:%M"), r.get("code") or "(no code)"))
+        except (KeyError, TypeError, ValueError):
+            pass
+    days = []
+    for back in (2, 1):
+        start = last6 - timedelta(days=back)
+        ds = start.date().isoformat()
+        ok, planned = ok_hours(snap, start), ds in t["plan_days"]
         rows = {}
-        for pk in pks:
-            st = k2s.get(pk)
-            j = jph.get(st) or 0
-            cells = []
-            for i in range(24):
-                h0 = start + timedelta(hours=i)
+        for s in stages:
+            st, pk = k2s.get(s["key"]), s["key"]
+            jph = t["jph"].get(st) or 0
+            blocks = []
+            for b in range(24 // BLOCK_H):
+                b0 = start + timedelta(hours=b * BLOCK_H)
+                made_b = sum(ok[pk][b * BLOCK_H:(b + 1) * BLOCK_H])
+                mins = max(0.0, BLOCK_H * 60 - made_b * 60 / jph) if (planned and jph > 0) else 0.0
                 codes = []
-                for r in t["loss"]:
-                    if r.get("stage") != st or not r.get("date") or not r.get("from"):
-                        continue
-                    try:
-                        t0 = datetime.strptime(r["date"] + " " + r["from"], "%Y-%m-%d %H:%M")
-                    except ValueError:
-                        continue
-                    c = r.get("code") or "(no code)"
-                    if h0 <= t0 < h0 + timedelta(hours=1) and c not in codes:
+                for lst, t0, c in loss:
+                    if lst == st and b0 <= t0 < b0 + timedelta(hours=BLOCK_H) and c not in codes:
                         codes.append(c)
-                mins = round(max(0.0, 60 - ok[pk][i] * 60 / j)) if (planned and j > 0) else 0
-                cells.append({"min": mins if i < now_i else None, "codes": codes})
-            rows[pk] = {"short": st, "jph": j, "cells": cells}
-        out["loss"] = {"planned": planned, "rows": rows, "incomplete": made < start + timedelta(hours=30),
-                       "codes": {c["code"]: c for c in t["codes"]}}
+                blocks.append({"min": round(mins), "codes": codes})
+            rows[pk] = {"jph": jph, "blocks": blocks}
+        days.append({"date": ds, "start": start.isoformat(timespec="minutes"), "planned": planned, "ok": ok, "rows": rows,
+                     "incomplete": made < start + timedelta(hours=30)})
+    return {"ready": True, "days": days, "stages": stages, "codes": t["codes"], **meta(snap)}
+
+
+@app.get("/api/qc")
+def qc_analysis(start: str, end: str, kind: str = "cells", q: str = "", page: int = 1, size: int = 200):
+    """In-process QC Analysis like the PC (Pack-1 -> Quality -> Analysis), for start <= time < end (whole hours):
+    kind=cells: Cell analysis, cells by their Sorting test time, with K avg / min / max and the count of sorted cells
+    that have no Incoming QC data. kind=modules: Module analysis, modules by first seen. Oldest first, 'size' rows a page.
+    q = part of a Cell No. (cells) or of a Module ID, PWO, model or one of its cells (modules), like the PC's search."""
+    snap = DATA["snap"]
+    if not snap:
+        return {"ready": False}
+    qd = snap.get("qc")
+    if not qd:
+        return {"ready": True, "old_pc": True, **meta(snap)}
+    if qd.get("error"):
+        return {"ready": True, "error": qd["error"], **meta(snap)}
+    s, e = hour(start, "start"), hour(end, "end")
+    if e <= s:
+        raise HTTPException(400, "The end must be after the start.")
+    a, b = s.isoformat(timespec="seconds"), e.isoformat(timespec="seconds")
+    q = (q or "").strip().upper()
+    size = max(1, min(size, 1000))
+    out = {"ready": True, "days": qd["days"], "from": qd["from"], "built": qd.get("built"), "plant": qd.get("plant", ""),
+           "sorted": qd.get("sorted", True), **meta(snap)}
+    if kind == "modules":
+        rows = [m for m in qd["modules"] if a <= m[0] < b and (not q or q in m[10])]
+        keys = ("first", "module", "time", "vmax", "vmin", "dv", "d_acir", "d_acir_note", "d_eol", "d_eol_note")
+        conv = lambda m: dict(zip(keys, m[:10]))
+    else:
+        rows = [c for c in qd["cells"] if a <= c[0] < b and (not q or q in c[1].upper())]
+        ks = [c[2] for c in rows if c[2] is not None]
+        out["stats"] = {"n": len(ks), **({"avg": round(sum(ks) / len(ks), 4), "min": round(min(ks), 4), "max": round(max(ks), 4)} if ks else {})}
+        a16, b16 = a[:16], b[:16]
+        out["missing"] = None if q else sum(n for t, n in qd["missing"].items() if a16 <= t < b16)
+        keys = ("time", "cell", "k", "note", "dir", "dir_note")
+        conv = lambda c: dict(zip(keys, c))
+    pages = max(1, -(-len(rows) // size))
+    page = max(1, min(page, pages))
+    out.update(kind=kind, total=len(rows), page=page, pages=pages, rows=[conv(r) for r in rows[(page - 1) * size: page * size]])
     return out
 
 
