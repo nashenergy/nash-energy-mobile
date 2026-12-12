@@ -118,14 +118,14 @@ def summary(start: str, end: str, customer: str = "all"):
             "models": models, **meta(snap)}
 
 
+GRAPH_PLAN_DAY = 240   # plan line of "Output so far, hour by hour", whatever the Planner says (= 10 per hour)
 COLORS = {"module": "#2a6fdb", "pack": "#e08a1e", "testing": "#1f9d63", "pdi": "#8e44ad"}   # as in the daily mails
 
 
 @app.get("/api/day")
 def day(date: str):
-    """One production day (date 06:00 to the next day 06:00), all customers, like the two 6:10 AM daily mails:
-    OK in each hour per stage, the plan per hour (the day's plan / 24), and per hour the minutes lost
-    (60 - OK x 60 / Jobs per hour, only on days with plan rows) with the loss codes whose From time is in that hour."""
+    """One production day (date 06:00 to the next day 06:00), all customers: OK in each hour per stage, for the
+    "Output so far, hour by hour" graph, and its plan: always GRAPH_PLAN_DAY a day (10 an hour), not the Planner's."""
     snap = DATA["snap"]
     if not snap:
         return {"ready": False}
@@ -136,8 +136,7 @@ def day(date: str):
     start = d.replace(hour=6)
     ok = ok_hours(snap, start)
     ds = d.date().isoformat()
-    plan = {pk: round(sum((p.get("by_stage") or {"module": p["plan"]}).get(pk, 0) or 0
-                          for p in snap["plans"] if p["date"] == ds), 3) for pk in ok}
+    plan = {pk: GRAPH_PLAN_DAY for pk in ok}        # the graph's plan line: always 240 a day (10 an hour), every stage
     made = datetime.fromisoformat(snap["made"])
     now_i = int((made - start).total_seconds() // 3600)         # the hour running now; <0 = not begun, >=24 = finished
     return {"ready": True, "date": ds, "hours": [(start + timedelta(hours=i)).strftime("%H") for i in range(24)],
