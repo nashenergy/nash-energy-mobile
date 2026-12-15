@@ -8,16 +8,25 @@ const WP = {preset: '30d', gap: '', packs: [], page: 1, pages: 1, total: 0, busy
 $('#wlim2').value = WP.lim;
 $('#wcust').value = 'all';
 
-function wRange() {
+function wRange() {                    /* a quick period, or the chosen From - To dates (whole days, To included) */
+  if (!WP.preset) {
+    if (!$('#wsd').value || !$('#wed').value) return null;
+    return [new Date($('#wsd').value + 'T00:00'), addH(new Date($('#wed').value + 'T00:00'), 24)];
+  }
   const t = day0(new Date()), e = nextHour();
   return [WP.preset == 'today' ? t : addH(t, WP.preset == '7d' ? -24 * 6 : -24 * 29), e];
 }
+function wShowDates(s, e) { $('#wsd').value = iso(s); $('#wed').value = iso(addH(e, -1)) }   /* the chips' period, shown in the dates */
 const wAge = h => h == null ? '' : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? h.toFixed(1) + ' h' : (h / 24).toFixed(1) + ' days';
 const wRes = s => s ? `<b class="${s == 'OK' ? 'ok' : s == 'PENDING' ? 'pdg' : s == 'NG' ? 'ng' : ''}">${s == 'PENDING' ? 'NG (retest)' : esc(s)}</b>` : '<span class="muted">-</span>';
 
 async function loadWip(force, more) {
   if (here() != 'pack1/wip' || WP.busy) return;
-  const [s, e] = wRange();
+  const r = wRange(), w = $('#wwarn');
+  if (!r || r[1] <= r[0]) { w.hidden = false; w.textContent = 'The To date must be on or after the From date.'; return }
+  w.hidden = true;
+  const [s, e] = r;
+  if (WP.preset) wShowDates(s, e);
   const page = more ? WP.page + 1 : 1;
   WP.busy = true; $('#reload').classList.add('spin');
   try {
@@ -31,6 +40,8 @@ async function loadWip(force, more) {
     if (d.old_pc) return wMsg('<div class="note">WIP needs the new app.py (from the WIP update) on the master PC.</div>');
     if (d.error) return wMsg(`<div class="note">The master PC could not work out the WIP: ${esc(d.error)}</div>`);
     wCustomers(d.customers);
+    $('#wsd').min = $('#wed').min = d.from.slice(0, 10); $('#wsd').max = $('#wed').max = d.last_day;
+    if (s < new Date(d.from)) { w.hidden = false; w.textContent = `Only packs that started in the last 31 days are kept (from ${new Date(d.from).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}).` }
     if (p.get('customer') != $('#wcust').value) { WP.busy = false; return loadWip(true) }     /* the remembered customer is gone */
     const sig = JSON.stringify([d.reached, d.gaps, d.packs, d.total, p.toString()]);
     if (!more && !force && sig == WP.sig) return;                       /* nothing new: keep what is shown */
@@ -96,6 +107,10 @@ function wList(d, N) {
 $('#wchips2').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   WP.preset = b.dataset.p; document.querySelectorAll('#wchips2 [data-p]').forEach(x => x.classList.toggle('on', x == b)); loadWip(true);
+});
+$('#wmore2').addEventListener('click', () => { const o = $('#wdates').hidden; $('#wdates').hidden = !o; $('#wmore2').setAttribute('aria-expanded', o) });
+for (const id of ['#wsd', '#wed']) $(id).addEventListener('change', () => {
+  WP.preset = ''; document.querySelectorAll('#wchips2 [data-p]').forEach(x => x.classList.remove('on')); loadWip(true);
 });
 $('#wcust').addEventListener('change', () => { localStorage.setItem('wcust', $('#wcust').value); loadWip(true) });
 $('#wlim2').addEventListener('input', () => {

@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=9">
+<link rel="stylesheet" href="/static/app.css?v=10">
 </head>
 <body>
 <header class="top">
@@ -107,6 +107,12 @@
         <button data-p="7d">Last 7 days</button>
         <button data-p="30d" class="on">Last 30 days</button>
       </div>
+      <button class="more" id="wmore2" aria-expanded="false">Choose dates <span>▾</span></button>
+      <div id="wdates" class="grid2" hidden style="margin-top:8px">
+        <label>From<input type="date" id="wsd"></label>
+        <label>To<input type="date" id="wed"></label>
+      </div>
+      <div id="wwarn" class="warn" hidden></div>
       <div class="wrow">
         <label id="wcustwrap">Customer<select id="wcust"><option value="all">All customers</option></select></label>
         <label class="wlim">Mark over (hours)<input id="wlim2" type="number" min="0" step="1" inputmode="numeric"></label>
@@ -207,10 +213,10 @@
   </section>
 </main>
 
-<script src="/static/app.js?v=9"></script>
-<script src="/static/day.js?v=9"></script>
-<script src="/static/lossreport.js?v=9"></script>
-<script src="/static/qc.js?v=9"></script>
-<script src="/static/wip.js?v=9"></script>
+<script src="/static/app.js?v=10"></script>
+<script src="/static/day.js?v=10"></script>
+<script src="/static/lossreport.js?v=10"></script>
+<script src="/static/qc.js?v=10"></script>
+<script src="/static/wip.js?v=10"></script>
 </body>
 </html>
