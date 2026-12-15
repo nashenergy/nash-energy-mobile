@@ -17,6 +17,7 @@ const ROUTES = {
   'cell':             {page: 'soon',  up: '',      title: 'Cell', name: 'Cell'},
   'pack2':            {page: 'soon',  up: '',      title: 'Pack 2', name: 'Pack 2'},
   'pack1':            {page: 'pack1', up: '',      title: 'Pack 1'},
+  'pack1/wip':        {page: 'wip',   up: 'pack1', title: 'Pack 1 · WIP'},
   'pack1/quality':    {page: 'qc',    up: 'pack1', title: 'Pack 1 · Quality'},
   'pack1/production': {page: 'prod',  up: 'pack1', title: 'Pack 1 · Production'},
 };
@@ -24,15 +25,16 @@ const here = () => { const k = location.hash.replace(/^#\/?/, ''); return k in R
 
 function route() {
   const r = ROUTES[here()];
-  for (const p of ['home', 'pack1', 'soon', 'prod', 'qc']) $('#p-' + p).hidden = p != r.page;
+  for (const p of ['home', 'pack1', 'soon', 'prod', 'qc', 'wip']) $('#p-' + p).hidden = p != r.page;
   if (r.page == 'soon') $('#soon-name').textContent = r.name;
   $('#title').textContent = r.title;
   document.title = r.up === null ? 'Nash Energy' : 'Nash Energy · ' + r.title;
   $('#back').hidden = r.up === null;
-  $('#reload').hidden = r.page != 'prod' && r.page != 'qc';
+  $('#reload').hidden = !['prod', 'qc', 'wip'].includes(r.page);
   window.scrollTo(0, 0);
   if (r.page == 'prod') load(true);
   if (r.page == 'qc' && window.loadQC) loadQC(true);                 /* Pack 1 > Quality (qc.js) */
+  if (r.page == 'wip' && window.loadWip) loadWip(true);              /* Pack 1 > WIP (wip.js) */
 }
 $('#back').addEventListener('click', () => { const up = ROUTES[here()].up; location.hash = up ? '#/' + up : '#/' });
 window.addEventListener('hashchange', route);
@@ -172,7 +174,11 @@ async function load(force) {
     f.innerHTML = `<b>Cannot reach the app.</b> Check your internet connection. (${esc(err.message)})`;
   } finally { busy = false; $('#reload').classList.remove('spin') }
 }
-$('#reload').addEventListener('click', () => { if (here() == 'pack1/quality') { if (window.loadQC) loadQC(true) } else load(true) });
+$('#reload').addEventListener('click', () => {
+  if (here() == 'pack1/quality') { if (window.loadQC) loadQC(true) }
+  else if (here() == 'pack1/wip') { if (window.loadWip) loadWip(true) }
+  else load(true);
+});
 $('#more').addEventListener('click', () => { const o = $('#morebox').hidden; $('#morebox').hidden = !o; $('#more').setAttribute('aria-expanded', o) });
 setInterval(() => load(false), REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false) });

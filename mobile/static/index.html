@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=8">
+<link rel="stylesheet" href="/static/app.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -68,6 +68,14 @@
         </svg>
         <b>Production</b><small>Output against plan</small>
       </a>
+      <a class="tile main" href="#/pack1/wip">
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="4" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/><rect x="25" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/><rect x="46" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/>
+          <path d="M18 32h7M39 32h7" stroke="#d99a1c" stroke-width="4" stroke-dasharray="3 2"/>
+          <circle cx="32" cy="52" r="5" fill="#d99a1c"/>
+        </svg>
+        <b>WIP</b><small>Packs between stages</small>
+      </a>
       <a class="tile" href="#/pack1/quality">
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M32 6l22 8v16c0 14-9.5 23-22 28C19.5 53 10 44 10 30V14z" fill="#1d3b5c"/>
@@ -86,6 +94,25 @@
       <p class="big">Coming soon</p>
       <p class="muted">This page is not ready yet.</p>
     </div>
+  </section>
+
+  <!-- Pack 1 > WIP: packs between stages, like the PC's WIP page (wip.js) -->
+  <section id="p-wip" class="page" hidden>
+    <div id="wfresh" class="fresh"></div>
+    <div class="card filter">
+      <div class="ctitle">Work in progress</div>
+      <div class="muted small">Packs picked by the time they started (first seen at any station).</div>
+      <div class="chips" id="wchips2" role="group" aria-label="Period" style="margin-top:8px">
+        <button data-p="today">Today</button>
+        <button data-p="7d">Last 7 days</button>
+        <button data-p="30d" class="on">Last 30 days</button>
+      </div>
+      <div class="wrow">
+        <label id="wcustwrap">Customer<select id="wcust"><option value="all">All customers</option></select></label>
+        <label class="wlim">Mark over (hours)<input id="wlim2" type="number" min="0" step="1" inputmode="numeric"></label>
+      </div>
+    </div>
+    <div class="card" id="wbody"></div>
   </section>
 
   <!-- Pack 1 > Quality: In-process QC Analysis, like the PC (qc.js) -->
@@ -180,9 +207,10 @@
   </section>
 </main>
 
-<script src="/static/app.js?v=8"></script>
-<script src="/static/day.js?v=8"></script>
-<script src="/static/lossreport.js?v=8"></script>
-<script src="/static/qc.js?v=8"></script>
+<script src="/static/app.js?v=9"></script>
+<script src="/static/day.js?v=9"></script>
+<script src="/static/lossreport.js?v=9"></script>
+<script src="/static/qc.js?v=9"></script>
+<script src="/static/wip.js?v=9"></script>
 </body>
 </html>
