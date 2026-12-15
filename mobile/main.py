@@ -254,6 +254,49 @@ def qc_analysis(start: str, end: str, kind: str = "cells", q: str = "", page: in
     return out
 
 
+WIP_ORDER = ["MA", "ACIR", "EOL", "TEST", "PDI"]
+
+
+@app.get("/api/wip")
+def wip(start: str, end: str, customer: str = "all", gap: str = "", page: int = 1, size: int = 50):
+    """WIP like the PC's Pack-1 -> WIP page, for packs that STARTED (first seen at any station) in start <= t < end
+    (whole hours): how many reached each stage, and the WIP (and NG / Hold) in each gap between two stages.
+    gap = 'MA' / 'ACIR' / 'EOL' / 'TEST': also the packs waiting in the gap after that stage, longest waiting first.
+    Waiting = from the pack's last record at its stage to the time the master PC sent the data."""
+    snap = DATA["snap"]
+    if not snap:
+        return {"ready": False}
+    w = snap.get("wip")
+    if not w:
+        return {"ready": True, "old_pc": True, **meta(snap)}
+    if w.get("error"):
+        return {"ready": True, "error": w["error"], **meta(snap)}
+    s, e = hour(start, "start"), hour(end, "end")
+    if e <= s:
+        raise HTTPException(400, "The end must be after the start.")
+    a, b = s.isoformat(timespec="seconds"), e.isoformat(timespec="seconds")
+    all_ = customer in ("", "all")
+    made = datetime.fromisoformat(snap["made"])
+    rows = [p for p in w["packs"] if a <= p[3] < b and (all_ or p[2] == customer)]
+    pos = {k: i for i, k in enumerate(WIP_ORDER)}
+    reached = {k: sum(1 for p in rows if pos[p[4]] >= i) for i, k in enumerate(WIP_ORDER)}
+    gaps = [{"from": f, "to": t, "wip": sum(1 for p in rows if p[4] == f), "hold": sum(1 for p in rows if p[4] == f and p[5])}
+            for f, t in w["gaps"]]
+    out = {"ready": True, "stages": w["stages"], "from": w["from"], "reached": reached, "gaps": gaps,
+           "wip": sum(g["wip"] for g in gaps), "hold": sum(g["hold"] for g in gaps), "offline": w.get("offline", []),
+           "customers": sorted({p[2] for p in w["packs"] if p[2]}), **meta(snap)}
+    if gap in pos and gap != "PDI":
+        hrs = lambda p: round((made - datetime.fromisoformat(p[6])).total_seconds() / 3600, 1)
+        ps = sorted((p for p in rows if p[4] == gap), key=lambda p: (-hrs(p), p[0]))
+        size = max(1, min(size, 500))
+        pages = max(1, -(-len(ps) // size))
+        page = max(1, min(page, pages))
+        keys = ("id", "pwo", "customer", "start", "at", "hold", "since", "acir", "eol", "test", "ah", "missed")
+        out.update(gap=gap, total=len(ps), page=page, pages=pages,
+                   packs=[{**dict(zip(keys, p)), "hours": hrs(p)} for p in ps[(page - 1) * size: page * size]])
+    return out
+
+
 def date_of(x):
     return datetime.strptime(x, "%Y-%m-%d").date()
 
