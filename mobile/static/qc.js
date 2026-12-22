@@ -16,7 +16,7 @@ function qRange() {
 }
 function qPreset(k) {
   QC.preset = k;
-  const t = day0(new Date());
+  const t = pday0(new Date());
   if (k == 'today') qSet(t, nextHour());
   else if (k == 'yesterday') qSet(addH(t, -24), t);
   else if (k == '7d') qSet(addH(t, -24 * 6), nextHour());

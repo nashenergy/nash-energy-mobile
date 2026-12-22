@@ -13,7 +13,7 @@ function wRange() {                    /* a quick period, or the chosen From - T
     if (!$('#wsd').value || !$('#wed').value) return null;
     return [new Date($('#wsd').value + 'T00:00'), addH(new Date($('#wed').value + 'T00:00'), 24)];
   }
-  const t = day0(new Date()), e = nextHour();
+  const t = pday0(new Date()), e = nextHour();
   return [WP.preset == 'today' ? t : addH(t, WP.preset == '7d' ? -24 * 6 : -24 * 29), e];
 }
 function wShowDates(s, e) { $('#wsd').value = iso(s); $('#wed').value = iso(addH(e, -1)) }   /* the chips' period, shown in the dates */

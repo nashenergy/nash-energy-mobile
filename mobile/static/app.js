@@ -7,7 +7,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hkey = d => `${iso(d)}T${pad(d.getHours())}`;
 const day0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x };
-const addH = (d, h) => { const x = new Date(d); x.setHours(x.getHours() + h); return x };
+/* 6 AM of the production day d is in (a day runs 6 AM to the next 6 AM: before 6 AM it is still yesterday's day) */
+const pday0 = d => { const x = day0(addH(d, -6)); x.setHours(6); return x };
+const addH =(d, h) => { const x = new Date(d); x.setHours(x.getHours() + h); return x };
 const nextHour = () => { const x = new Date(); x.setMinutes(0, 0, 0); return addH(x, 1) };
 const REFRESH_MS = 5 * 60 * 1000;
 
@@ -58,7 +60,7 @@ function readRange() {
 }
 function applyPreset(k) {
   preset = k;
-  const t = day0(new Date());
+  const t = pday0(new Date());
   if (k == 'today') setRange(t, nextHour());
   else if (k == 'yesterday') setRange(addH(t, -24), t);
   else if (k == '7d') setRange(addH(t, -24 * 6), nextHour());
