@@ -18,7 +18,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 KEY = os.environ.get("PUSH_KEY", "").strip()
 SAVE = os.environ.get("DATA_FILE") or os.path.join(tempfile.gettempdir(), "nash_latest.json")
 MAX_BYTES = 40 * 1024 * 1024
-LATE_MIN = 15          # older than this = "the master PC has not sent data"
+DAY_H = 6              # a production day starts at 6 AM and ends at the next 6 AM
+LATE_MIN = 15        # older than this = "the master PC has not sent data"
 
 DATA = {"snap": None, "got": None}
 try:                    # after a restart, use the last data until the master PC sends again (at most 5 minutes)
@@ -103,7 +104,10 @@ def summary(start: str, end: str, customer: str = "all"):
         elif not all_ and c != customer:
             continue
         cnt[(pk, st)] += n
-    first, last = s.date().isoformat(), (e - timedelta(minutes=1)).date().isoformat()
+    # A production day runs 6 AM to the next 6 AM and belongs to the date it starts on (like the dashboard's pday()),
+    # so yesterday 6 AM to today 6 AM is ONE day (one plan row), not two calendar dates.
+    first = (s - timedelta(hours=DAY_H)).date().isoformat()
+    last = (e - timedelta(minutes=1) - timedelta(hours=DAY_H)).date().isoformat()
     prow = [p for p in snap["plans"] if first <= p["date"] <= last and (all_ or p["customer"] == customer)]
     plan = round(sum(p["plan"] or 0 for p in prow)) or None
     rows = []
