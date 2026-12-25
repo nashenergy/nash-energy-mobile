@@ -168,7 +168,7 @@ main { max-width: 720px; margin: 0 auto; padding: 14px 12px calc(28px + env(safe
 .qt tbody tr:nth-child(even) td { background: #fafbfc; }
 .qpage { text-align: center; font-size: 13px; color: var(--steel); margin-top: 10px; }
 .qpage button { display: block; margin: 8px auto 0; min-height: 42px; padding: 0 18px; border: 1px solid var(--navy); color: var(--navy); background: #fff; border-radius: 10px; font-weight: 600; cursor: pointer; }
-.qt td.cell { white-space: normal; word-break: break-all; font-size: 12px; min-width: 130px; max-width: 170px; }
+.qt td.cell { white-space: nowrap; font-size: 12px; }   /* the whole Cell No. on one line; swipe the table sideways */
 
 /* Pack 1 > WIP (wip.js) */
 .wrow { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: end; }
