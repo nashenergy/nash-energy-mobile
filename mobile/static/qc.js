@@ -22,6 +22,7 @@ function qPreset(k) {
   else if (k == '7d') qSet(addH(t, -24 * 6), nextHour());
   document.querySelectorAll('#qchips [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p == QC.preset));
 }
+const dt = s => { const m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d:\d\d)/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}<small class="t">${m[4]}</small>` : '' };   /* 2026-12-22T14:05:09 -> 22-12-2026 / 14:05 */
 const num = v => v == null || v === '' ? '' : esc(v);
 
 async function loadQC(force, more) {
@@ -74,14 +75,14 @@ function qDraw(d, r) {
       `<div class="muted small">Cells sorted in this period that have Incoming QC data: <b>${d.total}</b>. K in mV/day = (Supplier OCV − Sorting OCV) ÷ days.` +
       (d.missing ? ` Sorted cells with no Incoming QC data (not listed): <b>${d.missing}</b>.` : '') + '</div>';
     if (!d.sorted) h += '<div class="note">No Sorting files have been read on the master PC yet.</div>';
-    h += '<div class="qtw"><table class="qt"><thead><tr><th>Cell No.</th><th class="n">K <small>(mV/day)</small></th><th class="n">ΔIR <small>(mΩ)</small></th></tr></thead><tbody>' +
-      QC.rows.map(x => `<tr><td class="cell">${esc(x.cell)}</td>${x.k != null ? `<td class="n">${num(x.k)}</td>` : `<td class="why">${esc(x.note)}</td>`}` +
+    h += '<div class="qtw"><table class="qt"><thead><tr><th>Cell No.</th><th>Date <small>(sorted)</small></th><th class="n">K <small>(mV/day)</small></th><th class="n">ΔIR <small>(mΩ)</small></th></tr></thead><tbody>' +
+      QC.rows.map(x => `<tr><td class="cell">${esc(x.cell)}</td><td>${dt(x.time)}</td>${x.k != null ? `<td class="n">${num(x.k)}</td>` : `<td class="why">${esc(x.note)}</td>`}` +
         `${x.dir != null ? `<td class="n">${num(x.dir)}</td>` : `<td class="why">${esc(x.dir_note)}</td>`}</tr>`).join('') + '</tbody></table></div>';
   } else {
     h += `<div class="muted small">Modules first seen in this period: <b>${d.total}</b>. ΔV = Vmax − Vmin of its cells (last Sorting OCV). Swipe the table sideways for all columns.</div>` +
-      '<div class="qtw"><table class="qt"><thead><tr><th>Module ID</th><th class="n">Vmax</th><th class="n">Vmin</th><th class="n">ΔV <small>(mV)</small></th>' +
+      '<div class="qtw"><table class="qt"><thead><tr><th>Module ID</th><th>Date <small>(first seen)</small></th><th class="n">Vmax</th><th class="n">Vmin</th><th class="n">ΔV <small>(mV)</small></th>' +
       '<th class="n">ACIR − Σ Cells IR <small>(mΩ)</small></th><th class="n">EOL − ACIR <small>(mΩ)</small></th></tr></thead><tbody>' +
-      QC.rows.map(x => `<tr><td>${esc(x.module)}<small class="t">${esc(x.time)}</small></td><td class="n">${num(x.vmax)}</td><td class="n">${num(x.vmin)}</td>` +
+      QC.rows.map(x => `<tr><td>${esc(x.module)}</td><td>${dt(x.first)}</td><td class="n">${num(x.vmax)}</td><td class="n">${num(x.vmin)}</td>` +
         `${x.dv != null ? `<td class="n">${num(x.dv)}</td>` : '<td class="why">No Sorting OCV for its cells</td>'}` +
         `${x.d_acir != null ? `<td class="n">${num(x.d_acir)}</td>` : `<td class="why">${esc(x.d_acir_note)}</td>`}` +
         `${x.d_eol != null ? `<td class="n">${num(x.d_eol)}</td>` : `<td class="why">${esc(x.d_eol_note)}</td>`}</tr>`).join('') + '</tbody></table></div>';
