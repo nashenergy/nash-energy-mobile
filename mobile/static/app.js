@@ -1,4 +1,4 @@
-/* app.js - Nash Energy mobile app: icon pages, "Coming soon" pages, and Pack 1 > Production
+/* app.js - Nash Energy mobile app: icon pages, "Coming soon" pages, the chosen plant, and Production
    (Stage | OK | NG | Total / Planned | Efficiency | Reaction, like the dashboard's Home), refreshed every 5 minutes. */
 
 const $ = s => document.querySelector(s);
@@ -13,30 +13,67 @@ const addH =(d, h) => { const x = new Date(d); x.setHours(x.getHours() + h); ret
 const nextHour = () => { const x = new Date(); x.setMinutes(0, 0, 0); return addH(x, 1) };
 const REFRESH_MS = 5 * 60 * 1000;
 
+/* ---------- plants: Pack 1 sends its own numbers; Pack 2 and Pack 3 Noida upload Excel files (upload.js) ---------- */
+const PLANTS = {pack1: 'Pack 1', pack2: 'Pack 2', noida: 'Pack 3 Noida'};
+let LINE = 'pack1';
+const manual = () => LINE != 'pack1';
+const lkey = k => manual() ? `${k}:${LINE}` : k;          /* what is remembered, per plant */
+function uploadedText(d) {
+  const t = new Date(d.uploaded);
+  return `Last upload <b>${esc(t.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}))}, ${esc(t.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}))}</b> (${ago(d.age_s)}).`;
+}
+const noData = () => manual() ? `<b>No data yet.</b> Nothing has been uploaded for ${PLANTS[LINE]}. Use Upload data.`
+  : '<b>No data yet.</b> The master PC has not sent any numbers to this app yet.';
+
 /* ---------- pages ---------- */
 const ROUTES = {
-  '':                 {page: 'home',  up: null,    title: 'NASH ENERGY'},
-  'cell':             {page: 'soon',  up: '',      title: 'Cell', name: 'Cell'},
-  'pack2':            {page: 'soon',  up: '',      title: 'Pack 2', name: 'Pack 2'},
-  'pack1':            {page: 'pack1', up: '',      title: 'Pack 1'},
-  'pack1/wip':        {page: 'wip',   up: 'pack1', title: 'Pack 1 · WIP'},
-  'pack1/quality':    {page: 'qc',    up: 'pack1', title: 'Pack 1 · Quality'},
-  'pack1/production': {page: 'prod',  up: 'pack1', title: 'Pack 1 · Production'},
+  '':     {page: 'home', up: null, title: 'NASH ENERGY'},
+  'cell': {page: 'soon', up: '',   title: 'Cell', name: 'Cell'},
+  'aftersales': {page: 'tk', up: '', title: 'Aftersales'},
+  'users': {page: 'users', up: '', title: 'Users and passwords'},
 };
-const here = () => { const k = location.hash.replace(/^#\/?/, ''); return k in ROUTES ? k : '' };
+let ME = null;                          /* the signed-in ID and what it may do (auth.js, from the server) */
+function allowed(k) {
+  const r = ROUTES[k];
+  if (!ME) return false;
+  if (k == '') return true;
+  if (k == 'users') return ME.admin;
+  if (k == 'aftersales') return !!ME.tickets;
+  if (r.line) return (r.page == 'up' ? ME.upload : ME.view).includes(r.line);
+  return ME.pages.includes(k);
+}
+for (const [k, n] of Object.entries(PLANTS)) {
+  ROUTES[k] = {page: 'line', up: '', title: n, line: k};
+  for (const [sub, page, label] of [['production', 'prod', 'Production'], ['wip', 'wip', 'WIP'], ['quality', 'qc', 'Quality'], ['upload', 'up', 'Upload data']])
+    if (k != 'pack1' || page != 'up') ROUTES[`${k}/${sub}`] = {page, up: k, title: `${n} · ${label}`, line: k};
+}
+const here = () => { const k = location.hash.replace(/^#\/?/, ''); return k in ROUTES && allowed(k) ? k : '' };
+const page = () => ME ? ROUTES[here()].page : 'login';
 
 function route() {
-  const r = ROUTES[here()];
-  for (const p of ['home', 'pack1', 'soon', 'prod', 'qc', 'wip']) $('#p-' + p).hidden = p != r.page;
+  const r = ME ? ROUTES[here()] : {page: 'login', up: null, title: 'NASH ENERGY'};
+  if (r.line && r.line != LINE) { LINE = r.line; document.dispatchEvent(new Event('plant')) }   /* each script clears its page */
+  for (const p of ['home', 'line', 'soon', 'prod', 'qc', 'wip', 'up', 'users', 'tk', 'login']) $('#p-' + p).hidden = p != r.page;
+  if (r.page == 'line') {
+    $('#line-name').textContent = r.title;
+    document.querySelectorAll('#p-line [data-sub]').forEach(a => a.href = `#/${LINE}/${a.dataset.sub}`);
+    $('#uptile').hidden = !ME.upload.includes(LINE);
+  }
+  if (r.page == 'home') document.querySelectorAll('#p-home [data-go]').forEach(a => a.hidden = !allowed(a.dataset.go));
+  $('#signout').hidden = !ME;
   if (r.page == 'soon') $('#soon-name').textContent = r.name;
   $('#title').textContent = r.title;
   document.title = r.up === null ? 'Nash Energy' : 'Nash Energy · ' + r.title;
   $('#back').hidden = r.up === null;
-  $('#reload').hidden = !['prod', 'qc', 'wip'].includes(r.page);
+  $('#reload').hidden = !['prod', 'qc', 'wip', 'tk'].includes(r.page);
+  document.body.classList.toggle('wide', r.page == 'tk');
   window.scrollTo(0, 0);
   if (r.page == 'prod') load(true);
   if (r.page == 'qc' && window.loadQC) loadQC(true);                 /* Pack 1 > Quality (qc.js) */
   if (r.page == 'wip' && window.loadWip) loadWip(true);              /* Pack 1 > WIP (wip.js) */
+  if (r.page == 'up' && window.loadUp) loadUp();                     /* Upload data (upload.js) */
+  if (r.page == 'users' && window.loadUsers) loadUsers();             /* Users and passwords (auth.js) */
+  if (r.page == 'tk' && window.loadTickets) loadTickets();            /* Aftersales tickets (aftersales.js) */
 }
 $('#back').addEventListener('click', () => { const up = ROUTES[here()].up; location.hash = up ? '#/' + up : '#/' });
 window.addEventListener('hashchange', route);
@@ -77,10 +114,16 @@ document.querySelector('#p-prod .filter').addEventListener('click', e => {
   applyPreset(b.dataset.q); load(true);
 });
 for (const id of ['#sd', '#sh', '#ed', '#eh']) $(id).addEventListener('change', () => { preset = ''; markPreset(); load(true) });
-$('#cust').addEventListener('change', () => { localStorage.setItem('cust', $('#cust').value); load(true) });
+$('#cust').addEventListener('change', () => { localStorage.setItem(lkey('cust'), $('#cust').value); load(true) });
 
 /* ---------- loading and drawing ---------- */
-let busy = false, lastSig = '';
+let seq = 0, lastSig = '';              /* seq: only the answer to the newest request is shown */
+document.addEventListener('plant', () => {
+  seq++; lastSig = ''; $('#cust').innerHTML = '<option value="all">All customers</option>'; $('#cust').dataset.sig = '';
+  $('#when').textContent = ''; $('#hcust').textContent = 'All customers';
+  for (const id of ['#stages', '#notes', '#fresh']) $(id).innerHTML = '';
+  $('#fresh').className = 'fresh'; $('#hmodel').textContent = '-';
+});
 
 function reaction(p) {
   if (p == null) return {e: '', t: 'No plan for these dates', c: ''};
@@ -103,7 +146,8 @@ function ago(sec) {
 }
 function fresh(d) {
   const f = $('#fresh');
-  if (!d.ready) { f.className = 'fresh none'; f.innerHTML = '<b>No data yet.</b> The master PC has not sent any production numbers to this app yet.'; return }
+  if (!d.ready) { f.className = 'fresh none'; f.innerHTML = noData(); return }
+  if (d.manual) { f.className = 'fresh'; f.innerHTML = uploadedText(d); return }
   const t = new Date(d.made), at = t.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) + (iso(t) == iso(new Date()) ? '' : ' on ' + t.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}));
   f.className = 'fresh' + (d.late ? ' late' : '');
   f.innerHTML = d.late
@@ -111,7 +155,7 @@ function fresh(d) {
     : `Factory data from <b>${esc(at)}</b> (${ago(d.age_s)}). Updates every 5 minutes.`;
 }
 function fillCustomers(list) {
-  const want = $('#cust').value != 'all' ? $('#cust').value : (localStorage.getItem('cust') || 'all');
+  const want = $('#cust').value != 'all' ? $('#cust').value : (localStorage.getItem(lkey('cust')) || 'all');
   const sig = list.join('\n');
   if ($('#cust').dataset.sig != sig) {
     $('#cust').dataset.sig = sig;
@@ -140,45 +184,48 @@ function draw(d, s, e) {
   }).join('');
   const t = d.rows.find(r => r.key == 'testing');
   let n = '';
-  if (d.no_projects) n += '<div class="note">No customers are set up yet, so every valid barcode is counted. Add plans in the dashboard\'s Planner.</div>';
+  if (d.no_projects) n += '<div class="note">No customers are set up yet, so every valid barcode is counted. ' + (manual() ? 'Upload the Production Tracker.' : "Add plans in the dashboard's Planner.") + '</div>';
   else n += `<div class="info">Only barcodes that belong to a customer are counted. Total counts OK only. Planned = the Planner's plan for ${d.days} day(s). Efficiency = OK / Planned.</div>`;
   if (d.left_out) n += `<div class="note">${d.left_out} result(s) in this period have a barcode that belongs to no customer, so they are not counted.</div>`;
   if (t && t.pending) n += `<div class="note">${t.pending} pack(s) are NG so far and still being retested. They are not counted until they pass or are rejected after the 5th test.</div>`;
-  if (t && t.unset) n += `<div class="note">${t.unset} pack(s) cannot be classified until the pack tester limits are set in the dashboard.</div>`;
+  if (t && t.unset) n += `<div class="note">${t.unset} pack(s) cannot be classified until the ${manual() ? 'Ah limits are set on the Upload data page' : 'pack tester limits are set in the dashboard'}.</div>`;
   $('#notes').innerHTML = n;
 }
 
 async function load(force) {
-  if (here() != 'pack1/production' || busy) return;
+  if (page() != 'prod') return;
   if (preset == 'today' || preset == '7d') applyPreset(preset);     /* the end follows the clock */
   const r = readRange(), w = $('#fwarn');
   if (!r || r[1] <= r[0]) { w.hidden = false; w.textContent = 'The To time must be after the From time.'; return }
   w.hidden = true;
   const [s, e] = r;
-  busy = true; $('#reload').classList.add('spin');
+  const my = ++seq; $('#reload').classList.add('spin');
   if (window.loadDay) loadDay(force);                                /* the day graph (day.js) */
   if (window.loadLoss) loadLoss(force);                              /* the Daily Loss Report (lossreport.js) */
   try {
-    const q = new URLSearchParams({start: hkey(s), end: hkey(e), customer: $('#cust').value});
+    const q = new URLSearchParams({start: hkey(s), end: hkey(e), customer: $('#cust').value, line: LINE});
     const res = await fetch('/api/summary?' + q, {cache: 'no-store'});
     const d = await res.json();
+    if (my != seq) return;
     if (!res.ok) throw new Error(d.detail || 'HTTP ' + res.status);
     fresh(d);
     if (!d.ready) { $('#stages').innerHTML = '<div class="empty">Nothing to show yet.</div>'; $('#notes').innerHTML = ''; return }
     fillCustomers(d.customers);
     $('#sd').min = $('#ed').min = d.first_day; $('#sd').max = d.last_day;
-    if (q.get('customer') != $('#cust').value) { busy = false; return load(true) }   /* the remembered customer is gone */
+    if (q.get('customer') != $('#cust').value) return load(true);   /* the remembered customer is gone */
     const sig = JSON.stringify([d.rows, d.models, d.left_out, hkey(s), hkey(e), q.get('customer')]);
     if (force || sig != lastSig) { lastSig = sig; draw(d, s, e) }
     if (iso(s) < d.first_day) { w.hidden = false; w.textContent = `Only the last 31 days are kept (from ${new Date(d.first_day).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}).` }
   } catch (err) {
+    if (my != seq) return;
     const f = $('#fresh'); f.className = 'fresh none';
     f.innerHTML = `<b>Cannot reach the app.</b> Check your internet connection. (${esc(err.message)})`;
-  } finally { busy = false; $('#reload').classList.remove('spin') }
+  } finally { if (my == seq) $('#reload').classList.remove('spin') }
 }
 $('#reload').addEventListener('click', () => {
-  if (here() == 'pack1/quality') { if (window.loadQC) loadQC(true) }
-  else if (here() == 'pack1/wip') { if (window.loadWip) loadWip(true) }
+  if (page() == 'qc') { if (window.loadQC) loadQC(true) }
+  else if (page() == 'wip') { if (window.loadWip) loadWip(true) }
+  else if (page() == 'tk') loadTickets();
   else load(true);
 });
 $('#more').addEventListener('click', () => { const o = $('#morebox').hidden; $('#morebox').hidden = !o; $('#more').setAttribute('aria-expanded', o) });
@@ -186,4 +233,4 @@ setInterval(() => load(false), REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false) });
 
 applyPreset('today');
-document.addEventListener('DOMContentLoaded', route);   /* after day.js and lossreport.js are loaded too */
+document.addEventListener('DOMContentLoaded', () => signedIn());   /* auth.js, after every script is loaded */

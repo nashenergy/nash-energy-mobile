@@ -3,7 +3,7 @@
    longest waiting first, marked red when waiting longer than the limit. Packs are picked by the time they STARTED.
    Uses $, pad, esc, iso, hkey, day0, addH, nextHour, ago, REFRESH_MS from app.js. */
 
-const WP = {preset: '30d', gap: '', packs: [], page: 1, pages: 1, total: 0, busy: false, sig: '',
+const WP = {preset: '30d', gap: '', packs: [], page: 1, pages: 1, total: 0, seq: 0, base: '', sig: '',
             lim: +(localStorage.getItem('wipLimit') || 24)};
 $('#wlim2').value = WP.lim;
 $('#wcust').value = 'all';
@@ -21,18 +21,21 @@ const wAge = h => h == null ? '' : h < 1 ? Math.round(h * 60) + ' min' : h < 48 
 const wRes = s => s ? `<b class="${s == 'OK' ? 'ok' : s == 'PENDING' ? 'pdg' : s == 'NG' ? 'ng' : ''}">${s == 'PENDING' ? 'NG (retest)' : esc(s)}</b>` : '<span class="muted">-</span>';
 
 async function loadWip(force, more) {
-  if (here() != 'pack1/wip' || WP.busy) return;
+  if (page() != 'wip') return;
   const r = wRange(), w = $('#wwarn');
   if (!r || r[1] <= r[0]) { w.hidden = false; w.textContent = 'The To date must be on or after the From date.'; return }
   w.hidden = true;
   const [s, e] = r;
   if (WP.preset) wShowDates(s, e);
-  const page = more ? WP.page + 1 : 1;
-  WP.busy = true; $('#reload').classList.add('spin');
+  const p = new URLSearchParams({start: hkey(s), end: hkey(e), customer: $('#wcust').value, gap: WP.gap, line: LINE, size: 50});
+  if (more && p.toString() != WP.base) more = false;                  /* the filter changed under the old list */
+  const base = p.toString(), my = ++WP.seq;
+  p.set('page', more ? WP.page + 1 : 1);
+  $('#reload').classList.add('spin');
   try {
-    const p = new URLSearchParams({start: hkey(s), end: hkey(e), customer: $('#wcust').value, gap: WP.gap, page, size: 50});
     const res = await fetch('/api/wip?' + p, {cache: 'no-store'});
     let d = {}; try { d = await res.json() } catch (x) {}
+    if (my != WP.seq) return;
     wFresh(d, res);
     if (res.status == 404) return wMsg('<div class="note">The server on Render is still the old version. Upload the new main.py to GitHub.</div>');
     if (!res.ok) return wMsg(`<div class="empty">Could not load (${esc(d.detail || 'HTTP ' + res.status)}).</div>`);
@@ -42,28 +45,30 @@ async function loadWip(force, more) {
     wCustomers(d.customers);
     $('#wsd').min = $('#wed').min = d.from.slice(0, 10); $('#wsd').max = $('#wed').max = d.last_day;
     if (s < new Date(d.from)) { w.hidden = false; w.textContent = `Only packs that started in the last 31 days are kept (from ${new Date(d.from).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}).` }
-    if (p.get('customer') != $('#wcust').value) { WP.busy = false; return loadWip(true) }     /* the remembered customer is gone */
+    if (p.get('customer') != $('#wcust').value) return loadWip(true);     /* the remembered customer is gone */
     const sig = JSON.stringify([d.reached, d.gaps, d.packs, d.total, p.toString()]);
     if (!more && !force && sig == WP.sig) return;                       /* nothing new: keep what is shown */
-    WP.sig = sig;
+    WP.sig = sig; WP.base = base;
     if (d.gap) { WP.packs = more ? WP.packs.concat(d.packs) : d.packs; WP.page = d.page; WP.pages = d.pages; WP.total = d.total }
     else { WP.packs = []; WP.total = 0 }
     WP.last = d; wDraw(d);
   } catch (err) {
+    if (my != WP.seq) return;
     wMsg(`<div class="empty">Cannot reach the app. Check your internet connection. (${esc(err.message)})</div>`);
-  } finally { WP.busy = false; $('#reload').classList.remove('spin') }
+  } finally { if (my == WP.seq) $('#reload').classList.remove('spin') }
 }
 function wMsg(h) { WP.sig = ''; $('#wbody').innerHTML = h }
 function wFresh(d, res) {
   const f = $('#wfresh');
-  if (!res.ok || !d.ready) { f.className = 'fresh none'; f.innerHTML = '<b>No data yet.</b> The master PC has not sent any numbers to this app yet.'; return }
+  if (!res.ok || !d.ready) { f.className = 'fresh none'; f.innerHTML = noData(); return }
+  if (d.manual) { f.className = 'fresh'; f.innerHTML = uploadedText(d); return }
   const t = new Date(d.made), at = t.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
   f.className = 'fresh' + (d.late ? ' late' : '');
   f.innerHTML = d.late ? `<b>Numbers may be old.</b> The master PC last sent data at ${esc(at)} (${ago(d.age_s)}).`
     : `Factory data from <b>${esc(at)}</b> (${ago(d.age_s)}). Updates every 5 minutes.`;
 }
 function wCustomers(list) {
-  const want = $('#wcust').value != 'all' ? $('#wcust').value : (localStorage.getItem('wcust') || 'all');
+  const want = $('#wcust').value != 'all' ? $('#wcust').value : (localStorage.getItem(lkey('wcust')) || 'all');
   const sig = list.join('\n');
   if ($('#wcust').dataset.sig != sig) {
     $('#wcust').dataset.sig = sig;
@@ -83,7 +88,7 @@ function wDraw(d) {
     if (!g) return;
     h += `<button class="wgap2 ${g.wip ? '' : 'zero'} ${WP.gap == g.from ? 'sel' : ''}" data-g="${g.from}">
       <span>WIP → ${esc(N[g.to])}${g.hold ? `<small class="ng">${g.hold} NG / Hold</small>` : ''}</span><b>${g.wip}</b></button>`;
-    if (WP.gap == g.from) h += wList(d, N);
+    if (WP.gap == g.from && d.gap == g.from) h += wList(d, N);
   });
   if (!WP.gap) h += '<div class="muted small" style="margin-top:10px">Tap a yellow box to see its packs, longest waiting first.</div>';
   $('#wbody').innerHTML = h;
@@ -103,6 +108,11 @@ function wList(d, N) {
   return h;
 }
 
+document.addEventListener('plant', () => {
+  WP.seq++; WP.gap = ''; WP.packs = []; WP.last = null; $('#wcust').innerHTML = '<option value="all">All customers</option>'; $('#wcust').dataset.sig = '';
+  wMsg(''); $('#wfresh').innerHTML = ''; $('#wfresh').className = 'fresh';
+});
+
 /* ---------- controls ---------- */
 $('#wchips2').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
@@ -112,7 +122,7 @@ $('#wmore2').addEventListener('click', () => { const o = $('#wdates').hidden; $(
 for (const id of ['#wsd', '#wed']) $(id).addEventListener('change', () => {
   WP.preset = ''; document.querySelectorAll('#wchips2 [data-p]').forEach(x => x.classList.remove('on')); loadWip(true);
 });
-$('#wcust').addEventListener('change', () => { localStorage.setItem('wcust', $('#wcust').value); loadWip(true) });
+$('#wcust').addEventListener('change', () => { localStorage.setItem(lkey('wcust'), $('#wcust').value); loadWip(true) });
 $('#wlim2').addEventListener('input', () => {
   WP.lim = Math.max(0, +$('#wlim2').value || 0); localStorage.setItem('wipLimit', WP.lim);
   if (WP.last) wDraw(WP.last);                                       /* only the red marks change */

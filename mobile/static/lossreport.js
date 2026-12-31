@@ -3,19 +3,22 @@
    plan at Jobs / hour (dashed), and a table of minutes lost by stage every 4 hours with the loss codes in brackets.
    Then the loss code list. Uses $, pad, esc from app.js. */
 
-const LR = {sig: ''};
+const LR = {sig: '', seq: 0};
+document.addEventListener('plant', () => { LR.seq++; LR.sig = ''; $('#lrep').innerHTML = ''; $('#lrspan').textContent = '' });
 const ampm = h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
 const hmShort = m => m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}` : `${m}m`;
 
 async function loadLoss(force) {
+  const my = ++LR.seq;
   let res, d;
-  try { res = await fetch('/api/lossreport', {cache: 'no-store'}) }
-  catch (err) { $('#lrep').innerHTML = '<div class="empty">Cannot reach the app.</div>'; return }
+  try { res = await fetch('/api/lossreport?line=' + LINE, {cache: 'no-store'}) }
+  catch (err) { if (my == LR.seq) $('#lrep').innerHTML = '<div class="empty">Cannot reach the app.</div>'; return }
   try { d = await res.json() } catch (err) { d = {} }
+  if (my != LR.seq) return;
   if (res.status == 404) { $('#lrep').innerHTML = '<div class="note">The server on Render is still the old version. Upload the new main.py to GitHub.</div>'; return }
   if (!res.ok) { $('#lrep').innerHTML = `<div class="empty">Could not load the loss report (${esc(d.detail || 'HTTP ' + res.status)}).</div>`; return }
   if (!d.ready) { $('#lrep').innerHTML = '<div class="empty">Nothing to show yet.</div>'; $('#lrspan').textContent = ''; return }
-  if (d.old_pc) { $('#lrep').innerHTML = '<div class="note">The loss report needs the new app.py on the master PC.</div>'; return }
+  if (d.old_pc) { $('#lrep').innerHTML = '<div class="note">' + (d.manual ? 'Upload the Production Tracker to see the loss report.' : 'The loss report needs the new app.py on the master PC.') + '</div>'; return }
   const sig = JSON.stringify([d.days, d.codes]);
   if (!force && sig == LR.sig) return;
   LR.sig = sig;
@@ -26,7 +29,7 @@ function drawLossReport(d) {
   const st = d.stages, dt = s => new Date(s);
   const f = x => x.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
   const s0 = dt(d.days[0].start), e1 = new Date(dt(d.days[1].start).getTime() + 24 * 3600e3);
-  $('#lrspan').textContent = `${f(s0)} 06:00 to ${f(e1)} 06:00 · the same as the 6:10 AM mail`;
+  $('#lrspan').textContent = `${f(s0)} 06:00 to ${f(e1)} 06:00` + (manual() ? '' : ' · the same as the 6:10 AM mail');
   let html = '';
   for (const day of d.days) {
     const start = dt(day.start);

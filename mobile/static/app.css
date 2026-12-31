@@ -192,3 +192,74 @@ main { max-width: 720px; margin: 0 auto; padding: 14px 12px calc(28px + env(safe
 .wpk .r2 { font-size: 12px; color: var(--steel); margin-top: 2px; }
 .wpk .r3 { font-size: 12px; color: var(--pd); font-style: italic; margin-top: 2px; }
 .pdg { color: var(--pd); }
+
+/* Upload data (upload.js) */
+.upbox input[type=file] { width: 100%; margin: 10px 0 0; font-size: 14px; }
+.dl { display: inline-block; margin-top: 8px; color: var(--navy); font-weight: 600; font-size: 14px; }
+.go { width: 100%; margin-top: 10px; min-height: 44px; border: 0; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 600; cursor: pointer; }
+.go:disabled { opacity: .6; }
+.upres { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.upres ul { margin: 4px 0 0; padding-left: 18px; }
+.urow { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #eef1f4; padding: 8px 0; color: var(--ink); }
+.urow span { min-width: 0; overflow-wrap: anywhere; }
+.urow small { display: block; color: var(--steel); }
+.urow button { flex: none; border: 1px solid var(--ng); color: var(--ng); background: #fff; border-radius: 8px; min-height: 36px; padding: 0 10px; cursor: pointer; }
+
+/* Users and passwords (auth.js) */
+.pwrow { border-top: 1px solid #eef1f4; padding: 10px 0; display: grid; grid-template-columns: 1fr 76px; gap: 0 8px; align-items: end; }
+.pwrow > div:first-child, .pwrow .upres { grid-column: 1 / -1; }
+.pwrow .go { margin: 4px 0 0; }
+
+/* Aftersales tickets (aftersales.js): a sheet on a computer, cards on a phone */
+body.wide main { max-width: none; }
+@media (max-width: 899px) { body.wide main { max-width: 720px; } }
+.tkwrap { overflow: auto; max-height: calc(100vh - 170px); background: var(--panel); border: 1px solid var(--line); }
+.tk { border-collapse: separate; border-spacing: 0; font-size: 13px; table-layout: fixed; width: 100%; min-width: 1240px; }
+.tk thead th:nth-child(1) { width: 9%; }
+.tk thead th:nth-child(2) { width: 8%; }
+.tk thead th:nth-child(3) { width: 11%; }
+.tk thead th:nth-child(4) { width: 7%; }
+.tk thead th:nth-child(5) { width: 6%; }
+.tk thead th:nth-child(6) { width: 9%; }
+.tk thead th:nth-child(7) { width: 12%; }
+.tk thead th:nth-child(8) { width: 8%; }
+.tk thead th:nth-child(9) { width: 8%; }
+.tk thead th:nth-child(10) { width: 7%; }
+.tk thead th:nth-child(11) { width: 9%; }
+.tk thead th:nth-child(12) { width: 6%; }
+.tk th, .tk td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px 6px; vertical-align: top; text-align: left;
+  overflow-wrap: anywhere; }
+.tk thead th { position: sticky; top: 0; z-index: 2; background: #e8eef5; color: var(--navy); white-space: nowrap; }
+.tk tbody th { position: sticky; left: 0; z-index: 1; background: #f4f6f8; }
+.tk thead th:first-child { left: 0; z-index: 3; }
+.tk th small { display: block; font-weight: 400; color: var(--steel); }
+.tk td.long { white-space: pre-wrap; }
+.tk tr.new td { background: #fffdf3; }
+.tk input, .tk select, .tk textarea, .tkcard textarea, .tkcard select, .fixbox input, .fixbox select, .fixbox textarea {
+  width: 100%; min-height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; font: inherit; }
+.tk textarea, .tkcard textarea, .filter textarea { resize: vertical; }
+.tk td .addnote { flex-direction: column; align-items: stretch; }
+.tk td input + input { margin-top: 4px; }
+.tk .go { margin: 0; min-height: 34px; }
+.filter textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 4px; font: inherit; }
+.tknew { margin: 0 0 12px; }
+.tkhead { display: flex; justify-content: space-between; align-items: baseline; color: var(--navy); margin-bottom: 4px; }
+.tkhead small { color: var(--steel); }
+.kv { border-top: 1px solid #eef1f4; padding: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
+.kv > small { display: block; font-size: 11px; color: var(--steel); }
+.kv .val { white-space: pre-wrap; }
+button.fix, button.link { border: 0; background: none; color: var(--navy2); cursor: pointer; padding: 0 4px; font-size: 13px; }
+button.link { padding: 2px 0; text-decoration: underline; }
+.fixbox { display: flex; flex-wrap: wrap; gap: 4px; }
+.fixbox button, .addnote button { border: 1px solid var(--navy); background: #fff; color: var(--navy); border-radius: 6px; min-height: 30px; padding: 0 10px; cursor: pointer; }
+.addnote { display: flex; gap: 4px; margin-top: 6px; align-items: flex-start; }
+.addnote textarea { flex: 1; min-width: 0; }
+.logline { margin-bottom: 4px; white-space: pre-wrap; }
+.logline small { display: block; color: var(--steel); font-size: 11px; }
+.file { display: block; color: var(--navy); overflow-wrap: anywhere; }
+.addfile { display: inline-block; color: var(--navy2); text-decoration: underline; cursor: pointer; margin: 2px 0; font-size: 13px; }
+.addfile input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.filter .addfile input { width: 1px; min-height: 0; }
+.sent { color: var(--ok); }
+.unsent { color: var(--ng); }
+.unsent small { display: block; color: var(--steel); }

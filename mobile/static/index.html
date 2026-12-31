@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/app.css?v=11">
+<link rel="stylesheet" href="/static/app.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -19,14 +19,45 @@
   <button class="iconbtn" id="reload" aria-label="Refresh now" hidden>
     <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
+  <button class="iconbtn" id="signout" aria-label="Sign out" hidden>
+    <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
 </header>
 
 <main>
+  <!-- Sign in (auth.js) -->
+  <section id="p-login" class="page" hidden>
+    <form id="lform" class="card filter">
+      <div class="ctitle">Sign in</div>
+      <label>ID<input id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password<input id="lpw" type="password" autocomplete="current-password" required></label>
+      <button class="go">Sign in</button>
+      <div class="upres" id="lmsg" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- Users and passwords: admin only (auth.js) -->
+  <section id="p-users" class="page" hidden>
+    <div class="card filter">
+      <div class="ctitle">Users and passwords</div>
+      <div class="muted small">A new password needs at least 8 characters. It signs that ID out on every phone.</div>
+      <div id="ulist"></div>
+    </div>
+  </section>
+
+  <!-- Aftersales tickets (aftersales.js) -->
+  <section id="p-tk" class="page" hidden>
+    <div id="tktabs" class="chips"></div>
+    <div id="tkmsg" aria-live="polite"></div>
+    <div id="tkbody"></div>
+    <datalist id="tk-customers"></datalist>
+  </section>
+
   <!-- Home: one icon per line -->
   <section id="p-home" class="page">
-    <h1 class="h1">Select a line</h1>
+    <h1 class="h1">Select</h1>
     <div class="tiles">
-      <a class="tile" href="#/cell">
+      <a class="tile" href="#/cell" data-go="cell" hidden>
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="22" y="6" width="20" height="6" rx="2" fill="#9fb3c8"/>
           <rect x="16" y="11" width="32" height="47" rx="7" fill="#1d3b5c"/>
@@ -35,7 +66,7 @@
         </svg>
         <b>Cell</b><small>Coming soon</small>
       </a>
-      <a class="tile main" href="#/pack1">
+      <a class="tile main" href="#/pack1" data-go="pack1" hidden>
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="14" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/><rect x="42" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/>
           <rect x="6" y="15" width="52" height="40" rx="7" fill="#1d3b5c"/>
@@ -44,23 +75,45 @@
         </svg>
         <b>Pack 1</b><small>Production</small>
       </a>
-      <a class="tile" href="#/pack2">
+      <a class="tile main" href="#/pack2" data-go="pack2" hidden>
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="14" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/><rect x="42" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/>
           <rect x="6" y="15" width="52" height="40" rx="7" fill="#1d3b5c"/>
           <g fill="#2f5a86"><rect x="12" y="22" width="9" height="26" rx="3"/><rect x="24" y="22" width="9" height="26" rx="3"/><rect x="36" y="22" width="9" height="26" rx="3"/></g>
-          <circle cx="51" cy="44" r="9" fill="#5d6b78"/><text x="51" y="48.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">2</text>
+          <circle cx="51" cy="44" r="9" fill="#1f9d63"/><text x="51" y="48.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">2</text>
         </svg>
-        <b>Pack 2</b><small>Coming soon</small>
+        <b>Pack 2</b><small>Production</small>
+      </a>
+      <a class="tile main" href="#/noida" data-go="noida" hidden>
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="14" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/><rect x="42" y="10" width="8" height="6" rx="1.5" fill="#9fb3c8"/>
+          <rect x="6" y="15" width="52" height="40" rx="7" fill="#1d3b5c"/>
+          <g fill="#2f5a86"><rect x="12" y="22" width="9" height="26" rx="3"/><rect x="24" y="22" width="9" height="26" rx="3"/><rect x="36" y="22" width="9" height="26" rx="3"/></g>
+          <circle cx="51" cy="44" r="9" fill="#1f9d63"/><text x="51" y="48.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">3</text>
+        </svg>
+        <b>Pack 3 Noida</b><small>Production</small>
+      </a>
+      <a class="tile" href="#/aftersales" data-go="aftersales" hidden>
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="26" fill="#1d3b5c"/>
+          <path d="M40 18a10 10 0 0 0-11 13L18 42l5 5 11-11a10 10 0 0 0 13-11l-7 6-6-6z" fill="#9fb3c8"/>
+        </svg>
+        <b>Aftersales</b><small>Service tickets</small>
+      </a>
+      <a class="tile" href="#/users" data-go="users" hidden>
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="22" r="12" fill="#1d3b5c"/><path d="M10 56c0-13 10-20 22-20s22 7 22 20z" fill="#1d3b5c"/>
+        </svg>
+        <b>Users</b><small>Set passwords</small>
       </a>
     </div>
   </section>
 
-  <!-- Pack 1: Production / Quality -->
-  <section id="p-pack1" class="page" hidden>
-    <h1 class="h1">Pack 1</h1>
+  <!-- One plant: Production / WIP / Quality, and Upload data for Pack 2 and Pack 3 Noida -->
+  <section id="p-line" class="page" hidden>
+    <h1 class="h1" id="line-name">Pack 1</h1>
     <div class="tiles">
-      <a class="tile main" href="#/pack1/production">
+      <a class="tile main" href="#/pack1/production" data-sub="production">
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="6" y="8" width="52" height="48" rx="8" fill="#1d3b5c"/>
           <g fill="#2f5a86"><rect x="14" y="34" width="8" height="14" rx="2"/><rect x="28" y="26" width="8" height="22" rx="2"/></g>
@@ -68,7 +121,7 @@
         </svg>
         <b>Production</b><small>Output against plan</small>
       </a>
-      <a class="tile main" href="#/pack1/wip">
+      <a class="tile main" href="#/pack1/wip" data-sub="wip">
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="4" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/><rect x="25" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/><rect x="46" y="22" width="14" height="20" rx="3" fill="#1d3b5c"/>
           <path d="M18 32h7M39 32h7" stroke="#d99a1c" stroke-width="4" stroke-dasharray="3 2"/>
@@ -76,12 +129,20 @@
         </svg>
         <b>WIP</b><small>Packs between stages</small>
       </a>
-      <a class="tile" href="#/pack1/quality">
+      <a class="tile" href="#/pack1/quality" data-sub="quality">
         <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M32 6l22 8v16c0 14-9.5 23-22 28C19.5 53 10 44 10 30V14z" fill="#1d3b5c"/>
           <path d="M22 32l7 7 14-15" fill="none" stroke="#9fb3c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <b>Quality</b><small>In-process analysis</small>
+      </a>
+      <a class="tile main" id="uptile" href="#/pack2/upload" data-sub="upload" hidden>
+        <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="10" y="6" width="44" height="52" rx="7" fill="#1d3b5c"/>
+          <path d="M32 44V22M22 31l10-10 10 10" fill="none" stroke="#9fb3c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M22 50h20" stroke="#1f9d63" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <b>Upload data</b><small>Excel files</small>
       </a>
     </div>
   </section>
@@ -184,13 +245,13 @@
         <button data-q="7d">Last 7 days</button>
       </div>
       <label id="custwrap">Customer<select id="cust"><option value="all">All customers</option></select></label>
-      <button class="more" id="more" aria-expanded="false">Choose dates, times and shifts <span>â–¾</span></button>
+      <button class="more" id="more" aria-expanded="false">Choose dates, times and shifts <span>▾</span></button>
       <div id="morebox" hidden>
         <div class="chips" role="group" aria-label="Shifts">
           <span class="chiplab">Shift on the From date</span>
-          <button data-q="A">A 6â€“14</button>
-          <button data-q="B">B 14â€“22</button>
-          <button data-q="C">C 22â€“6</button>
+          <button data-q="A">A 6–14</button>
+          <button data-q="B">B 14–22</button>
+          <button data-q="C">C 22–6</button>
         </div>
         <div class="grid2">
           <label>From<span class="pair"><input type="date" id="sd"><select id="sh"></select></span></label>
@@ -211,12 +272,49 @@
     <div id="stages"></div>
     <div id="notes"></div>
   </section>
+  <!-- Upload data: Pack 2 and Pack 3 Noida (upload.js) -->
+  <section id="p-up" class="page" hidden>
+    <div class="card upbox" data-kind="data">
+      <div class="ctitle">1. Shift data</div>
+      <div class="muted small">One file for each shift.</div>
+      <a class="dl" href="/static/Plant_Data_Template.xlsx" download>Download the blank data file</a>
+      <input type="file" accept=".xlsx" aria-label="1. Shift data file">
+      <button class="go">Upload</button>
+      <div class="upres" aria-live="polite"></div>
+    </div>
+    <div class="card upbox" data-kind="tracker">
+      <div class="ctitle">2. Plan and loss codes</div>
+      <div class="muted small">The Production Tracker. The newest file replaces the one before.</div>
+      <a class="dl" href="/static/Production_Tracker_blank.xlsx" download>Download a blank tracker</a>
+      <input type="file" accept=".xlsx" aria-label="2. Plan and loss codes file">
+      <button class="go">Upload</button>
+      <div class="upres" aria-live="polite"></div>
+    </div>
+    <div class="card upbox" data-kind="iqc">
+      <div class="ctitle">3. Incoming cell QC</div>
+      <div class="muted small">Supplier OCV and IR, needed for the K value.</div>
+      <a class="dl" href="/static/Incoming_QC_Template.xlsx" download>Download the blank QC file</a>
+      <input type="file" accept=".xlsx" aria-label="3. Incoming cell QC file">
+      <button class="go">Upload</button>
+      <div class="upres" aria-live="polite"></div>
+    </div>
+    <div class="card filter">
+      <div class="ctitle">Pack testing limits (Ah)</div>
+      <div class="grid2"><label>Minimum<input type="number" id="ulo" step="0.1" inputmode="decimal"></label><label>Maximum<input type="number" id="uhi" step="0.1" inputmode="decimal"></label></div>
+      <button class="go" id="usave">Save limits</button>
+      <div class="upres" id="ulim" aria-live="polite"></div>
+    </div>
+    <div class="card"><div class="ctitle">Uploaded files</div><div id="uhist" class="muted small"></div></div>
+  </section>
 </main>
 
-<script src="/static/app.js?v=11"></script>
-<script src="/static/day.js?v=11"></script>
-<script src="/static/lossreport.js?v=11"></script>
-<script src="/static/qc.js?v=11"></script>
-<script src="/static/wip.js?v=11"></script>
+<script src="/static/app.js?v=14"></script>
+<script src="/static/day.js?v=14"></script>
+<script src="/static/lossreport.js?v=14"></script>
+<script src="/static/qc.js?v=14"></script>
+<script src="/static/wip.js?v=14"></script>
+<script src="/static/upload.js?v=14"></script>
+<script src="/static/auth.js?v=14"></script>
+<script src="/static/aftersales.js?v=14"></script>
 </body>
 </html>

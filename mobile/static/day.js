@@ -3,7 +3,7 @@
    every hour the OK in the hour and the total so far. (The Daily Loss Report is in lossreport.js.)
    Uses $, pad, esc, iso from app.js. */
 
-const DAY = {sel: 'today', mode: 'h', data: null, pick: null, sig: ''};
+const DAY = {sel: 'today', mode: 'h', data: null, pick: null, sig: '', seq: 0};
 const NS = 'http://www.w3.org/2000/svg';
 const COLW = 42, GH = 210, TOP = 10, BOT = 22;
 
@@ -21,16 +21,20 @@ function dayMsg(text) {
   $('#dayg').hidden = !!text;
 }
 
+document.addEventListener('plant', () => { DAY.seq++; DAY.sig = ''; DAY.data = null; DAY.scrollFor = ''; $('#dlegend').innerHTML = ''; dayMsg('Loading…') });
+
 async function loadDay(force) {
   const ds = selDate();
   if (!ds) return;
   $('#dperiod').textContent = `${fmtDay(ds)}, 06:00 to next day 06:00 · all customers`;    /* the chosen day, even before data comes */
   document.querySelectorAll('#daychips [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d == DAY.sel));
+  const my = ++DAY.seq;
   let res, d;
   try {
-    res = await fetch('/api/day?' + new URLSearchParams({date: ds}), {cache: 'no-store'});
-  } catch (err) { dayMsg('Cannot reach the app. Check your internet connection.'); return }
+    res = await fetch('/api/day?' + new URLSearchParams({date: ds, line: LINE}), {cache: 'no-store'});
+  } catch (err) { if (my == DAY.seq) dayMsg('Cannot reach the app. Check your internet connection.'); return }
   try { d = await res.json() } catch (err) { d = {} }
+  if (my != DAY.seq) return;
   if (res.status == 404) { dayMsg('The server on Render is still the old version. Upload the new main.py to GitHub (into the mobile folder).'); return }
   if (!res.ok) { dayMsg(`Could not load the day (${d.detail || 'HTTP ' + res.status}).`); return }
   if (!d.ready) { dayMsg('Nothing to show yet.'); return }

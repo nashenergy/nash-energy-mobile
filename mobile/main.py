@@ -4,15 +4,22 @@ The dashboard on the master PC sends the Pack-1 production numbers here every 5 
 secret key in the X-Push-Key header). Phones open the page and read /api/summary. Nothing here reads the factory
 network, and nothing here can change anything on the master PC.
 
+Pack 2 and Pack 3 Noida work by hand: their staff upload Excel files here (excel.py reads them, store.py keeps them,
+lines.py turns them into the same snapshot Pack 1 sends). Every read endpoint takes line=pack1 | pack2 | noida and needs a signed-in ID that may see it.
+
 Settings (Render -> Environment):
-    PUSH_KEY   the secret key; the same text as "key" in C:\\QualityDashboardData\\cloud.json on the master PC
+    PUSH_KEY          the secret key; the same text as "key" in C:\\QualityDashboardData\\cloud.json on the master PC
+    DATABASE_URL      Postgres address, where the Pack 2 / Noida uploads are kept
+    ADMIN_PASSWORD    the admin's first password (auth.py); the admin sets the others in the app
+    TENANT_ID, CLIENT_ID, CLIENT_SECRET, SENDER_EMAIL, MAIL_TO    the Aftersales ticket mails (mailer.py)
 """
 import os, json, gzip, hmac, time, tempfile
 from datetime import datetime, timedelta
 from collections import Counter
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, Response, HTTPException, Body
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+import aftersales, auth, excel, lines, store
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 KEY = os.environ.get("PUSH_KEY", "").strip()
@@ -31,6 +38,7 @@ except Exception:
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE, "static")), name="static")
+app.include_router(aftersales.router)
 
 
 @app.get("/")
@@ -74,6 +82,128 @@ async def push(req: Request):
     return {"ok": True, "hours": len(snap["hours"])}
 
 
+# ---------------------------------------------------------------- Pack 2 / Pack 3 Noida: built from their uploads
+MAX_UPLOAD = 10 * 1024 * 1024
+BUILT = {}                  # line -> ((minute, upload ids), snapshot)
+
+
+def get_snap(line):
+    if line == "pack1":
+        return DATA["snap"]
+    plant(line)
+    try:
+        ups = store.uploads(line)
+    except Exception as e:
+        print("database:", e)
+        raise HTTPException(503, "Cannot reach the database. Try again in a minute.")
+    key = (int(time.time() // 60), tuple(u["id"] for u in ups))
+    if BUILT.get(line, (None,))[0] != key:
+        BUILT[line] = (key, lines.snapshot(line, ups))
+    return BUILT[line][1]
+
+
+def plant(line):
+    if line not in excel.PLANTS:
+        raise HTTPException(404, "No such plant.")
+
+
+def check_upload(req, line):
+    plant(line)
+    auth.need_upload(req, line)
+
+
+# ---------------------------------------------------------------- sign-in
+@app.post("/api/login")
+def login(response: Response, body: dict = Body(...)):
+    user = str(body.get("id", "")).strip().lower()
+    token = auth.login(user, str(body.get("password", "")))
+    response.set_cookie(auth.COOKIE, token, max_age=auth.DAYS * 86400, httponly=True, samesite="lax",
+                        secure=bool(os.environ.get("RENDER")))
+    return {"ok": True}
+
+
+@app.post("/api/logout")
+def logout(response: Response):
+    response.delete_cookie(auth.COOKIE)
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(req: Request):
+    return auth.current(req)
+
+
+@app.get("/api/users")
+def users(req: Request):
+    auth.need_admin(req)
+    return [{"id": k, "label": v["label"], "set": bool(store.user(k))} for k, v in auth.USERS.items()]
+
+
+@app.post("/api/users/{user}/password")
+def user_password(user: str, req: Request, response: Response, body: dict = Body(...)):
+    auth.need_admin(req)
+    pw = str(body.get("password", ""))
+    if user not in auth.USERS:
+        raise HTTPException(404, "No such ID.")
+    if len(pw) < auth.MIN_LEN or pw != pw.strip():
+        raise HTTPException(400, f"The password needs at least {auth.MIN_LEN} characters, with no space at the start or end.")
+    auth.set_password(user, pw)
+    if user == "admin":                            # keep the admin who did this signed in
+        token = auth.login(user, pw)
+        response.set_cookie(auth.COOKIE, token, max_age=auth.DAYS * 86400, httponly=True, samesite="lax",
+                            secure=bool(os.environ.get("RENDER")))
+    return {"ok": True}
+
+
+@app.post("/api/lines/{line}/upload")
+async def upload(line: str, req: Request, kind: str, name: str = "file.xlsx"):
+    check_upload(req, line)
+    parse = {"data": lambda b: excel.parse_data(b, line), "tracker": excel.parse_tracker, "iqc": excel.parse_iqc}.get(kind)
+    if not parse:
+        raise HTTPException(400, "Unknown kind of file.")
+    raw = await req.body()
+    if len(raw) > MAX_UPLOAD:
+        raise HTTPException(413, "The file is too big (over 10 MB).")
+    try:
+        body, errors = parse(raw)
+    except Exception as e:
+        print("upload:", type(e).__name__, e)
+        raise HTTPException(400, "The file could not be read. Use the template from this page.")
+    if errors:
+        return {"ok": False, "errors": list(errors), "more": len(errors) >= excel.MAX_ERRORS}
+    store.add(line, kind, name[:120], excel.now_ist().isoformat(timespec="seconds"), body)
+    count = {"data": lambda: {k: len(v) for k, v in body.items() if v},
+             "tracker": lambda: {"plan rows": len(body["plan"]), "loss entries": len(body["loss"])},
+             "iqc": lambda: {"cells": len(body["rows"])}}[kind]()
+    return {"ok": True, "count": count}
+
+
+@app.get("/api/lines/{line}/uploads")
+def upload_list(line: str, req: Request):
+    check_upload(req, line)
+    ups = store.uploads(line)
+    limits = next((u["body"] for u in reversed(ups) if u["kind"] == "limits"), {"min": None, "max": None})
+    return {"uploads": [{k: u[k] for k in ("id", "kind", "name", "at")} for u in reversed(ups) if u["kind"] != "limits"][:100],
+            "limits": limits}
+
+
+@app.post("/api/lines/{line}/uploads/{ident}/delete")
+def upload_delete(line: str, ident: int, req: Request):
+    check_upload(req, line)
+    if not store.delete(line, ident):
+        raise HTTPException(404, "That upload is not there any more.")
+    return {"ok": True}
+
+
+@app.post("/api/lines/{line}/limits")
+def set_limits(line: str, req: Request, min: float, max: float):
+    check_upload(req, line)
+    if not 0 < min < max < 100000:
+        raise HTTPException(400, "The minimum Ah must be above 0 and below the maximum.")
+    store.add(line, "limits", "Ah limits", excel.now_ist().isoformat(timespec="seconds"), {"min": min, "max": max})
+    return {"ok": True}
+
+
 def hour(x, name):
     try:
         return datetime.strptime(x, "%Y-%m-%dT%H")
@@ -82,10 +212,11 @@ def hour(x, name):
 
 
 @app.get("/api/summary")
-def summary(start: str, end: str, customer: str = "all"):
+def summary(req: Request, start: str, end: str, customer: str = "all", line: str = "pack1"):
     """Stage | OK | NG | Total / Planned | Efficiency for start <= hour < end (whole hours), like the dashboard's Home.
     Planned = the plan rows of every date the range touches."""
-    snap = DATA["snap"]
+    auth.need_view(req, line)
+    snap = get_snap(line)
     if not snap:
         return {"ready": False}
     s, e = hour(start, "start"), hour(end, "end")
@@ -127,10 +258,11 @@ COLORS = {"module": "#2a6fdb", "pack": "#e08a1e", "testing": "#1f9d63", "pdi": "
 
 
 @app.get("/api/day")
-def day(date: str):
+def day(req: Request, date: str, line: str = "pack1"):
     """One production day (date 06:00 to the next day 06:00), all customers: OK in each hour per stage, for the
     "Output so far, hour by hour" graph, and its plan: always GRAPH_PLAN_DAY a day (10 an hour), not the Planner's."""
-    snap = DATA["snap"]
+    auth.need_view(req, line)
+    snap = get_snap(line)
     if not snap:
         return {"ready": False}
     try:
@@ -141,6 +273,10 @@ def day(date: str):
     ok = ok_hours(snap, start)
     ds = d.date().isoformat()
     plan = {pk: GRAPH_PLAN_DAY for pk in ok}        # the graph's plan line: always 240 a day (10 an hour), every stage
+    if snap.get("manual"):                          # Pack 2 / Noida: Jobs / hour x Hours / day of their own tracker
+        target = (snap.get("tracker") or {}).get("day_target") or {}
+        k2s = {v: k for k, v in (snap.get("tracker") or {}).get("stage_key", {}).items()}
+        plan = {pk: target.get(k2s.get(pk), 0) for pk in ok}
     made = datetime.fromisoformat(snap["made"])
     now_i = int((made - start).total_seconds() // 3600)         # the hour running now; <0 = not begun, >=24 = finished
     return {"ready": True, "date": ds, "hours": [(start + timedelta(hours=i)).strftime("%H") for i in range(24)],
@@ -171,12 +307,13 @@ BLOCK_H = 4             # the mail's blocks: 6-10 AM, 10 AM-2 PM, 2-6 PM, 6-10 P
 
 
 @app.get("/api/lossreport")
-def lossreport():
+def lossreport(req: Request, line: str = "pack1"):
     """The Daily Loss Report, like the 6:10 AM mail: the two production days before the last 6 AM (by the master PC's
     clock), oldest first. Each day: OK per hour per stage (for the chart), Jobs / hour, whether the day has plan rows,
     and per stage and 4-hour block the minutes lost (4 x 60 - OK x 60 / Jobs per hour, never below 0, only on days with
     plan rows) with the loss codes whose From time is in the block."""
-    snap = DATA["snap"]
+    auth.need_view(req, line)
+    snap = get_snap(line)
     if not snap:
         return {"ready": False}
     t = snap.get("tracker")
@@ -219,12 +356,13 @@ def lossreport():
 
 
 @app.get("/api/qc")
-def qc_analysis(start: str, end: str, kind: str = "cells", q: str = "", page: int = 1, size: int = 200):
+def qc_analysis(req: Request, start: str, end: str, kind: str = "cells", q: str = "", page: int = 1, size: int = 200, line: str = "pack1"):
     """In-process QC Analysis like the PC (Pack-1 -> Quality -> Analysis), for start <= time < end (whole hours):
     kind=cells: Cell analysis, cells by their Sorting test time, with K avg / min / max and the count of sorted cells
     that have no Incoming QC data. kind=modules: Module analysis, modules by first seen. Oldest first, 'size' rows a page.
     q = part of a Cell No. (cells) or of a Module ID, PWO, model or one of its cells (modules), like the PC's search."""
-    snap = DATA["snap"]
+    auth.need_view(req, line)
+    snap = get_snap(line)
     if not snap:
         return {"ready": False}
     qd = snap.get("qc")
@@ -262,12 +400,13 @@ WIP_ORDER = ["MA", "ACIR", "EOL", "TEST", "PDI"]
 
 
 @app.get("/api/wip")
-def wip(start: str, end: str, customer: str = "all", gap: str = "", page: int = 1, size: int = 50):
+def wip(req: Request, start: str, end: str, customer: str = "all", gap: str = "", page: int = 1, size: int = 50, line: str = "pack1"):
     """WIP like the PC's Pack-1 -> WIP page, for packs that STARTED (first seen at any station) in start <= t < end
     (whole hours): how many reached each stage, and the WIP (and NG / Hold) in each gap between two stages.
     gap = 'MA' / 'ACIR' / 'EOL' / 'TEST': also the packs waiting in the gap after that stage, longest waiting first.
     Waiting = from the pack's last record at its stage to the time the master PC sent the data."""
-    snap = DATA["snap"]
+    auth.need_view(req, line)
+    snap = get_snap(line)
     if not snap:
         return {"ready": False}
     w = snap.get("wip")
@@ -307,13 +446,20 @@ def date_of(x):
 
 def meta(snap):
     made = datetime.fromisoformat(snap["made"])
-    age = int(time.time() - DATA["got"])
-    return {"made": snap["made"], "age_s": age, "late": age > LATE_MIN * 60, "line": snap.get("line", "Pack-1"),
+    if snap.get("manual"):                       # uploaded by hand: age = since the last upload, never "late"
+        age, late = int((excel.now_ist() - datetime.fromisoformat(snap["uploaded"])).total_seconds()), False
+    else:
+        age = int(time.time() - DATA["got"])
+        late = age > LATE_MIN * 60
+    return {"made": snap["made"], "age_s": age, "late": late, "line": snap.get("line", "Pack-1"),
+            "manual": bool(snap.get("manual")), "uploaded": snap.get("uploaded"),
             "customers": sorted({p["customer"] for p in snap["plans"] if p.get("customer")}),
             "first_day": (made.date() - timedelta(days=snap.get("days", 31) - 1)).isoformat(),
             "last_day": made.date().isoformat()}
 
 
 @app.get("/api/status")
-def status():
-    return {"ready": False} if not DATA["snap"] else {"ready": True, **meta(DATA["snap"])}
+def status(req: Request, line: str = "pack1"):
+    auth.need_view(req, line)
+    snap = get_snap(line)
+    return {"ready": False} if not snap else {"ready": True, **meta(snap)}

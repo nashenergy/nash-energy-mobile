@@ -1,14 +1,23 @@
 # Nash Energy mobile app
 
-A phone-friendly page for Pack 1 production numbers. It runs on Render. The dashboard on the master PC sends it new
-numbers every 5 minutes. Nobody can reach the factory network or the master PC through this app.
+A phone-friendly page with Production, WIP and Quality for Pack 1, Pack 2 and Pack 3 Noida, and the Aftersales tickets. It runs on Render.
+Pack 1: the dashboard on the master PC sends new numbers every 5 minutes. Pack 2 and Pack 3 Noida: their staff upload
+Excel files. Nobody can reach the factory network or the master PC through this app.
 
 ## What is in this folder
 
 | File | What it does |
 |---|---|
 | `main.py` | the app: takes the data from the master PC and answers the phones |
-| `static/` | the pages, colours and icons the phone shows |
+| `auth.py` | the sign-in IDs, what each may see, and passwords |
+| `excel.py` | reads and checks the Pack 2 / Noida Excel files |
+| `store.py` | keeps the uploads, passwords and tickets in the database |
+| `aftersales.py` | the Aftersales tickets |
+| `mailer.py` | sends the ticket mails through Microsoft |
+| `lines.py` | works out Production, WIP and Quality from the uploads |
+| `make_template.py` | rebuilds the blank Excel files in `static/` |
+| `tests/` | checks with worked-out numbers: `python tests/test_uploads.py` |
+| `static/` | the pages, colours, icons and blank Excel files the phone shows |
 | `requirements.txt` | the Python packages Render installs |
 | `render.yaml` | Render settings (optional, used by Render "Blueprint") |
 
@@ -62,6 +71,63 @@ When you open the link now, Pack 1 > Production says "No data yet". That is expe
 ### 5. On the phones
 Open the link in Chrome (Android) or Safari (iPhone), then choose **Add to Home screen**. It then opens like an app.
 
+## Database and sign-in (one time)
+1. Create a Postgres database at a provider of your choice (for example Neon or Supabase; check the limits and price
+   of the plan). Copy its connection address, which starts with `postgresql://`.
+2. On Render, under **Environment**, add:
+   - `DATABASE_URL`: that address
+   - `ADMIN_PASSWORD`: the admin's first password, at least 8 characters
+3. Upload this whole folder to GitHub again, so that Render has the new files.
+4. Open the app, sign in with ID `admin`, open **Users** and set a password for each of the other IDs.
+
+Without `DATABASE_URL` nobody can sign in on Render, for Pack 1 either, because its free disk is wiped on every restart.
+
+| ID | Sees | Can change |
+|---|---|---|
+| `coo` | Pack 1, Pack 2, Pack 3 Noida, Aftersales tickets | nothing |
+| `admin` | Pack 1, Pack 2, Pack 3 Noida, Aftersales tickets | passwords; corrects a ticket detail |
+| `pack1` | Pack 1 | nothing |
+| `pack2` | Pack 2 | its uploads and Ah limits |
+| `noida` | Pack 3 Noida | its uploads and Ah limits |
+| `cell` | Cell (coming soon) | nothing |
+| `aftersales` | Aftersales tickets | creates tickets; status, progress, attachments |
+
+A phone stays signed in for 30 days. A new password signs that ID out everywhere. Five wrong passwords in a row block
+the ID for 5 minutes. If the admin password is forgotten, change `ADMIN_PASSWORD` on Render to a new one.
+
+### Daily use
+Sign in as `pack2` (or `noida`), open the plant > **Upload data**, then:
+1. **Shift data**: download the blank data file, fill one per shift (File Info sheet first), upload it.
+2. **Plan and loss codes**: the Production Tracker. Upload again whenever the plan or loss entries change.
+3. **Incoming cell QC**: supplier OCV and IR, needed for the K value.
+4. **Pack testing limits**: set the minimum and maximum Ah once. Until then packs show as not classified.
+
+A file with any mistake is refused as a whole, with the sheet and row of each problem. A wrong upload can be deleted
+from **Uploaded files**.
+
+## Aftersales tickets
+Sign in as `aftersales`. On a computer the tickets are a sheet, one row each, and the empty bottom row is a new ticket;
+on a phone use **+ New ticket**.
+
+- The ticket number is `P-year-month-serial`; the serial starts again at 01 each month.
+- After **Save** the details are locked. Status (Open, In progress, Solved), progress updates and attachments (up to
+  5 MB each, for example the customer's reply) can still be added. Nothing can be deleted.
+- A typing mistake is corrected by `admin` with the pencil button; the old value stays in the progress.
+- Attachments are kept in the database, so check its storage size on Render from time to time.
+
+### Ticket mails (one time)
+A new ticket sends one mail to the customer and one to the company. Add these on Render under **Environment** (never
+put them in GitHub):
+
+| Setting | Value |
+|---|---|
+| `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET` | the Microsoft app that sends mail (from IT) |
+| `SENDER_EMAIL` | `aftersales@nashenergy.in` |
+| `MAIL_TO` | the company receivers, separated by commas |
+
+IT must allow that app to send as the sender mailbox (Microsoft Graph, application permission `Mail.Send`). Without
+these settings tickets are still saved; the row shows that the mail did not go, with **Send again**.
+
 ## Good to know
 - **Checking it works:** open `http://localhost:8000/api/diag` on the master PC and look at `mobile_app` at the end.
   `last_ok` is the last time a send worked, and `error` says why the last try failed.
@@ -71,4 +137,5 @@ Open the link in Chrome (Android) or Safari (iPhone), then choose **Add to Home 
   own.
 - **Free plan restarts:** Render may restart the app. For up to 5 minutes after a restart, the page may show the last
   saved data or "No data yet", until the next send.
-- **No login:** anyone who has the link can see the numbers.
+- **Sign-in:** the numbers, names and pack numbers are shown only after signing in. The blank Excel files can be
+  downloaded by anyone who has their address.
