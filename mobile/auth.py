@@ -10,8 +10,8 @@ import store
 
 PLANTS = ["pack1", "pack2", "noida"]
 USERS = {                       # id: what it may see / upload, and whether it manages passwords
-    "coo":        {"label": "COO",                "view": PLANTS,    "upload": [],        "pages": [],             "admin": False},
-    "admin":      {"label": "Admin",              "view": PLANTS,    "upload": [],        "pages": [],             "admin": True},
+    "coo":        {"label": "COO",                "view": PLANTS,    "upload": [],        "pages": ["cell"],       "admin": False},
+    "admin":      {"label": "Admin",              "view": PLANTS,    "upload": [],        "pages": ["cell"],       "admin": True},
     "pack1":      {"label": "Pack 1",             "view": ["pack1"], "upload": [],        "pages": [],             "admin": False},
     "pack2":      {"label": "Pack 2",             "view": ["pack2"], "upload": ["pack2"], "pages": [],             "admin": False},
     "noida":      {"label": "Pack 3 Noida",       "view": ["noida"], "upload": ["noida"], "pages": [],             "admin": False},
