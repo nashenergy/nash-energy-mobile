@@ -36,7 +36,7 @@ let ME = null;                          /* the signed-in ID and what it may do (
 function allowed(k) {
   const r = ROUTES[k];
   if (!ME) return false;
-  if (k == '') return true;
+  if (k == '' || k == 'cell') return true;        /* Cell (Coming soon) is shown to every ID */
   if (k == 'users') return ME.admin;
   if (k == 'aftersales') return !!ME.tickets;
   if (r.line) return (r.page == 'up' ? ME.upload : ME.view).includes(r.line);
